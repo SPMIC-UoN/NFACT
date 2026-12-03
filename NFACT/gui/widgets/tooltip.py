@@ -126,8 +126,8 @@ class HoverTooltip:
 
         container_frame = tk.Frame(
             self.tooltip_window,
-            background="#38186A",
-            highlightbackground="#8C77B8",
+            background="#333333",
+            highlightbackground="#333333",
             highlightthickness=1,
             borderwidth=0,
         )
@@ -137,11 +137,11 @@ class HoverTooltip:
             container_frame,
             text=self.tooltip_text,
             justify="left",
-            background="#38186A",
+            background="#333333",
             foreground="#FFFFFF",
             font="NFACTCaption",
-            padx=10,
-            pady=6,
+            padx=8,
+            pady=4,
             wraplength=360,
         )
         label_widget.pack()

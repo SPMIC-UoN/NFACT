@@ -24,7 +24,7 @@ CLI Options
      - Description
    * - ``--theme {dark, light}``
      - String
-     - Initial theme (default: ``dark``).
+     - Initial theme (default: ``light``).
    * - ``-c``, ``--config``
      - File path
      - Pre-populate the GUI with an initial pipeline configuration file.
@@ -38,7 +38,7 @@ CLI Options
 Key Capabilities
 ----------------
 
-1. **Dark & Light Mode**: Seamless runtime switching between a deep obsidian dark theme and a soft lavender-white light theme using NFACT's authentic color palette (Deep Pink, Amethyst, Plum, Lavender).
+1. **Light & Dark Mode**: A neutral grey light theme matching the look of FSLeyes and the FSL Tk GUIs (default), and a charcoal dark theme, switchable at runtime.
 2. **Whole Pipeline or Standalone Execution**:
    - **Full Pipeline (``nfact``)**: Interactive 4-stage flow bar allowing users to run the end-to-end pipeline or toggle individual stages on/off (e.g., skip pre-processing with ``--pp_skip``, skip QC with ``--qc_skip``, or skip dual regression with ``--dr_skip``).
    - **Dedicated Module Tabs**: Dedicated parameter workspaces for ``nfact_pp``, ``nfact_decomp``, ``nfact_Qc``, ``nfact_dr``, ``nfact_stats``, and ``nfact_config``.

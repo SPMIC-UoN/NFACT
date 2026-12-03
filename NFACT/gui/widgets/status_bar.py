@@ -6,7 +6,7 @@ from importlib.metadata import PackageNotFoundError, version as pkg_version
 import tkinter as tk
 from tkinter import ttk
 
-
+from NFACT.gui.theme.fonts import safe_glyph
 def _get_app_version() -> str:
     """Retrieve installed NFACT version string or provide fallback.
 
@@ -53,7 +53,7 @@ class StatusBar(ttk.Frame):
             None: None object
                 Constructs status bar elements.
         """
-        super().__init__(parent_container, style=style, padding=(10, 4))
+        super().__init__(parent_container, style=style, padding=(10, 2))
 
         self.columnconfigure(0, weight=1)
 
@@ -63,7 +63,7 @@ class StatusBar(ttk.Frame):
 
         self.state_label = ttk.Label(
             left_group,
-            text="● Idle",
+            text="Ready",
             style="StatusIdle.TLabel",
         )
         self.state_label.pack(side="left", padx=(0, 12))
@@ -84,8 +84,7 @@ class StatusBar(ttk.Frame):
         self.timer_label = ttk.Label(
             right_group,
             text="Elapsed: 00:00:00",
-            style="Header.TLabel",
-            font="NFACTMonoSmall",
+            style="StatusInfo.TLabel",
         )
         self.timer_label.pack(side="left", padx=(0, 10))
 
@@ -95,8 +94,7 @@ class StatusBar(ttk.Frame):
         self.pid_label = ttk.Label(
             right_group,
             text="PID: -",
-            style="Header.TLabel",
-            font="NFACTMonoSmall",
+            style="StatusInfo.TLabel",
         )
         self.pid_label.pack(side="left", padx=(0, 10))
 
@@ -106,8 +104,7 @@ class StatusBar(ttk.Frame):
         self.version_label = ttk.Label(
             right_group,
             text=f"NFACT {_get_app_version()}",
-            style="HeaderTitle.TLabel",
-            font="NFACTCaption",
+            style="StatusIdle.TLabel",
         )
         self.version_label.pack(side="left")
 
@@ -124,7 +121,7 @@ class StatusBar(ttk.Frame):
             None: None object
                 Updates visual state to idle.
         """
-        text_str = f"● Idle ({detail})" if detail else "● Idle"
+        text_str = f"Ready ({detail})" if detail else "Ready"
         self.state_label.configure(
             text=text_str,
             style="StatusIdle.TLabel",
@@ -149,7 +146,7 @@ class StatusBar(ttk.Frame):
                 Updates visual state to running.
         """
         self.state_label.configure(
-            text=f"◌ Running: {command_name}",
+            text=f"Running: {command_name}",
             style="StatusRunning.TLabel",
         )
         self.progress_bar.pack(side="left", padx=(0, 8))
@@ -177,12 +174,12 @@ class StatusBar(ttk.Frame):
 
         if exit_code == 0:
             self.state_label.configure(
-                text=f"✓ Completed in {duration_str}",
+                text=f"{safe_glyph(chr(0x2713), 'OK:')} Completed in {duration_str}",
                 style="StatusSuccess.TLabel",
             )
         else:
             self.state_label.configure(
-                text=f"✕ Failed ({exit_code}) in {duration_str}",
+                text=f"Failed (exit code {exit_code}) after {duration_str}",
                 style="StatusError.TLabel",
             )
 

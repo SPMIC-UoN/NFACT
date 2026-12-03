@@ -44,6 +44,9 @@ class ThemeManager:
         self.registered_widgets: list[tuple[object, Callable]] = []
         self.font_sans = "Liberation Sans"
         self.font_mono = "Liberation Mono"
+        # Strong references to the named fonts: tkinter deletes a named font
+        # as soon as its Font object is garbage-collected.
+        self.named_fonts: dict = {}
 
     def apply_display_scaling(self, root_window: tk.Tk) -> float:
         """Set Tk scaling factor from true display DPI for crisp rendering.
@@ -168,7 +171,7 @@ class ThemeManager:
         sans_name, mono_name = get_system_scalable_fonts(root_window)
         self.font_sans = sans_name
         self.font_mono = mono_name
-        create_named_fonts(root_window)
+        self.named_fonts = create_named_fonts(root_window)
 
         # Base ttk theme
         available_themes = style_engine.theme_names()

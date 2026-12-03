@@ -7,6 +7,110 @@ from tkinter import ttk
 from NFACT.gui.theme.palette import Palette
 
 
+def _configure_field(
+    style_engine: ttk.Style,
+    style_name: str,
+    palette: Palette,
+    border: str,
+    focus_border: str,
+    extra_options: dict,
+) -> None:
+    """Configure a 1-px bordered text field style (entry / spinbox / combobox).
+
+    Parameters
+    ------------
+    style_engine: ttk.Style
+        Tkinter ttk style manager.
+    style_name: str
+        Name of the ttk style to configure.
+    palette: Palette
+        Current color palette tokens.
+    border: str
+        Resting border colour.
+    focus_border: str
+        Border colour while focused.
+    extra_options: dict
+        Additional style options to apply.
+
+    Returns
+    --------
+        None: None object
+            Applies style in-place.
+    """
+    style_engine.configure(
+        style_name,
+        fieldbackground=palette.bg_input,
+        foreground=palette.fg_primary,
+        insertcolor=palette.fg_primary,
+        bordercolor=border,
+        lightcolor=palette.bg_input,
+        darkcolor=palette.bg_input,
+        selectbackground=palette.accent_primary,
+        selectforeground="#FFFFFF",
+        padding=(4, 2),
+        font="NFACTBody",
+        **extra_options,
+    )
+    style_engine.map(
+        style_name,
+        bordercolor=[("focus", focus_border), ("disabled", palette.border_color)],
+        lightcolor=[("focus", focus_border)],
+        darkcolor=[("focus", focus_border)],
+        fieldbackground=[("disabled", palette.bg_surface_alt)],
+        foreground=[("disabled", palette.fg_disabled)],
+    )
+
+
+def _configure_indicator(
+    style_engine: ttk.Style,
+    style_name: str,
+    palette: Palette,
+    background: str,
+) -> None:
+    """Configure a check/radio button style with clam indicator options.
+
+    Parameters
+    ------------
+    style_engine: ttk.Style
+        Tkinter ttk style manager.
+    style_name: str
+        Name of the ttk style to configure.
+    palette: Palette
+        Current color palette tokens.
+    background: str
+        Background colour of the parent surface.
+
+    Returns
+    --------
+        None: None object
+            Applies style in-place.
+    """
+    style_engine.configure(
+        style_name,
+        background=background,
+        foreground=palette.fg_primary,
+        font="NFACTBody",
+        indicatorbackground=palette.bg_input,
+        indicatorforeground=palette.accent_primary,
+        upperbordercolor=palette.border_color,
+        lowerbordercolor=palette.border_color,
+        indicatormargin=(0, 0, 6, 0),
+        focuscolor=background,
+        padding=(0, 2),
+    )
+    style_engine.map(
+        style_name,
+        background=[("active", background)],
+        indicatorbackground=[
+            ("disabled", palette.bg_surface_alt),
+            ("pressed", palette.bg_surface_alt),
+        ],
+        upperbordercolor=[("focus", palette.border_focus)],
+        lowerbordercolor=[("focus", palette.border_focus)],
+        foreground=[("disabled", palette.fg_disabled)],
+    )
+
+
 def configure_input_styles(style_engine: ttk.Style, palette: Palette) -> None:
     """Configure input fields, spinboxes, selectors, and scrollbars.
 
@@ -23,178 +127,102 @@ def configure_input_styles(style_engine: ttk.Style, palette: Palette) -> None:
             Applies styles in-place.
     """
     # Entries
-    style_engine.configure(
-        "TEntry",
-        fieldbackground=palette.bg_input,
-        foreground=palette.fg_primary,
-        insertcolor=palette.fg_primary,
-        bordercolor=palette.border_color,
-        lightcolor=palette.border_color,
-        darkcolor=palette.border_color,
-        padding=5,
-        font="NFACTBody",
+    _configure_field(
+        style_engine, "TEntry", palette, palette.border_color, palette.border_focus, {}
     )
-    style_engine.map(
-        "TEntry",
-        bordercolor=[
-            ("focus", palette.border_focus),
-            ("disabled", palette.border_color),
-        ],
-        lightcolor=[("focus", palette.border_focus)],
-        darkcolor=[("focus", palette.border_focus)],
-    )
-
-    style_engine.configure(
+    _configure_field(
+        style_engine,
         "Invalid.TEntry",
-        fieldbackground=palette.bg_input,
-        foreground=palette.fg_primary,
-        insertcolor=palette.fg_primary,
-        bordercolor=palette.status_error,
-        lightcolor=palette.status_error,
-        darkcolor=palette.status_error,
-        padding=5,
-        font="NFACTBody",
-    )
-    style_engine.map(
-        "Invalid.TEntry",
-        bordercolor=[("focus", palette.status_error)],
-        lightcolor=[("focus", palette.status_error)],
-        darkcolor=[("focus", palette.status_error)],
+        palette,
+        palette.status_error,
+        palette.status_error,
+        {},
     )
 
     # Comboboxes
-    style_engine.configure(
+    _configure_field(
+        style_engine,
         "TCombobox",
-        fieldbackground=palette.bg_input,
-        background=palette.button_bg,
-        foreground=palette.fg_primary,
-        darkcolor=palette.border_color,
-        lightcolor=palette.border_color,
-        arrowcolor=palette.fg_primary,
-        padding=4,
-        font="NFACTBody",
+        palette,
+        palette.border_color,
+        palette.border_focus,
+        {"background": palette.button_bg, "arrowcolor": palette.fg_secondary},
     )
     style_engine.map(
         "TCombobox",
-        fieldbackground=[("readonly", palette.bg_input)],
+        fieldbackground=[
+            ("readonly", palette.bg_input),
+            ("disabled", palette.bg_surface_alt),
+        ],
         selectbackground=[("readonly", palette.bg_input)],
         selectforeground=[("readonly", palette.fg_primary)],
-        bordercolor=[("focus", palette.border_focus)],
+        background=[("active", palette.button_hover)],
     )
 
     # Spinboxes
-    style_engine.configure(
+    spin_extra = {"background": palette.button_bg, "arrowcolor": palette.fg_secondary}
+    _configure_field(
+        style_engine,
         "TSpinbox",
-        fieldbackground=palette.bg_input,
-        background=palette.button_bg,
-        foreground=palette.fg_primary,
-        bordercolor=palette.border_color,
-        lightcolor=palette.border_color,
-        darkcolor=palette.border_color,
-        arrowcolor=palette.fg_primary,
-        padding=4,
-        font="NFACTBody",
+        palette,
+        palette.border_color,
+        palette.border_focus,
+        spin_extra,
     )
-    style_engine.map(
-        "TSpinbox",
-        bordercolor=[
-            ("focus", palette.border_focus),
-            ("disabled", palette.border_color),
-        ],
-        lightcolor=[("focus", palette.border_focus)],
-        darkcolor=[("focus", palette.border_focus)],
-    )
-
-    style_engine.configure(
+    _configure_field(
+        style_engine,
         "Invalid.TSpinbox",
-        fieldbackground=palette.bg_input,
-        foreground=palette.fg_primary,
-        bordercolor=palette.status_error,
-        lightcolor=palette.status_error,
-        darkcolor=palette.status_error,
-        arrowcolor=palette.fg_primary,
-        padding=4,
-        font="NFACTBody",
+        palette,
+        palette.status_error,
+        palette.status_error,
+        spin_extra,
     )
 
-    # Checkbuttons
-    style_engine.configure(
-        "TCheckbutton",
-        background=palette.bg_primary,
-        foreground=palette.fg_primary,
-        font="NFACTBody",
-        indicatorcolor=palette.bg_input,
-        indicatorrelief="flat",
+    # Check and radio buttons
+    _configure_indicator(style_engine, "TCheckbutton", palette, palette.bg_primary)
+    _configure_indicator(
+        style_engine, "Surface.TCheckbutton", palette, palette.bg_surface
     )
-    style_engine.map(
-        "TCheckbutton",
-        indicatorcolor=[
-            ("selected", palette.accent_primary),
-            ("active", palette.border_focus),
+    _configure_indicator(style_engine, "TRadiobutton", palette, palette.bg_primary)
+    _configure_indicator(
+        style_engine, "Surface.TRadiobutton", palette, palette.bg_surface
+    )
+
+    # Segmented radio buttons: rendered as a joined button group (no indicator)
+    style_engine.layout(
+        "Segment.TRadiobutton",
+        [
+            (
+                "Button.border",
+                {
+                    "sticky": "nswe",
+                    "border": "1",
+                    "children": [
+                        (
+                            "Button.padding",
+                            {
+                                "sticky": "nswe",
+                                "children": [
+                                    ("Radiobutton.label", {"sticky": "nswe"})
+                                ],
+                            },
+                        )
+                    ],
+                },
+            )
         ],
-        background=[("active", palette.bg_primary)],
     )
-
-    style_engine.configure(
-        "Surface.TCheckbutton",
-        background=palette.bg_surface,
-        foreground=palette.fg_primary,
-        font="NFACTBody",
-        indicatorcolor=palette.bg_input,
-        indicatorrelief="flat",
-    )
-    style_engine.map(
-        "Surface.TCheckbutton",
-        indicatorcolor=[
-            ("selected", palette.accent_primary),
-            ("active", palette.border_focus),
-        ],
-        background=[("active", palette.bg_surface)],
-    )
-
-    # Radiobuttons
-    style_engine.configure(
-        "TRadiobutton",
-        background=palette.bg_primary,
-        foreground=palette.fg_primary,
-        font="NFACTBody",
-        indicatorcolor=palette.bg_input,
-        indicatorrelief="flat",
-    )
-    style_engine.map(
-        "TRadiobutton",
-        indicatorcolor=[
-            ("selected", palette.accent_primary),
-            ("active", palette.border_focus),
-        ],
-        background=[("active", palette.bg_primary)],
-    )
-
-    style_engine.configure(
-        "Surface.TRadiobutton",
-        background=palette.bg_surface,
-        foreground=palette.fg_primary,
-        font="NFACTBody",
-        indicatorcolor=palette.bg_input,
-        indicatorrelief="flat",
-    )
-    style_engine.map(
-        "Surface.TRadiobutton",
-        indicatorcolor=[
-            ("selected", palette.accent_primary),
-            ("active", palette.border_focus),
-        ],
-        background=[("active", palette.bg_surface)],
-    )
-
-    # Segmented Radiobutton
     style_engine.configure(
         "Segment.TRadiobutton",
         background=palette.button_bg,
         foreground=palette.button_fg,
-        font="NFACTBodyBold",
-        padding=(12, 6),
-        indicatoron=0,
+        bordercolor=palette.border_color,
+        lightcolor=palette.button_bg,
+        darkcolor=palette.button_bg,
+        relief="flat",
+        font="NFACTBody",
+        padding=(12, 3),
+        anchor="center",
     )
     style_engine.map(
         "Segment.TRadiobutton",
@@ -202,9 +230,18 @@ def configure_input_styles(style_engine: ttk.Style, palette: Palette) -> None:
             ("selected", palette.accent_primary),
             ("active", palette.button_hover),
         ],
+        lightcolor=[
+            ("selected", palette.accent_primary),
+            ("active", palette.button_hover),
+        ],
+        darkcolor=[
+            ("selected", palette.accent_primary),
+            ("active", palette.button_hover),
+        ],
+        bordercolor=[("selected", palette.accent_hover)],
         foreground=[
             ("selected", "#FFFFFF"),
-            ("active", palette.fg_primary),
+            ("disabled", palette.fg_disabled),
         ],
     )
 
@@ -213,47 +250,41 @@ def configure_input_styles(style_engine: ttk.Style, palette: Palette) -> None:
         "TLabelframe",
         background=palette.bg_surface,
         bordercolor=palette.border_color,
-        darkcolor=palette.border_color,
-        lightcolor=palette.border_color,
+        darkcolor=palette.bg_surface,
+        lightcolor=palette.bg_surface,
         relief="solid",
         borderwidth=1,
     )
     style_engine.configure(
         "TLabelframe.Label",
         background=palette.bg_surface,
-        foreground=palette.accent_secondary,
-        font="NFACTSection",
+        foreground=palette.fg_primary,
+        font="NFACTBodyBold",
     )
 
-    # Scrollbars (thin, modern style)
-    style_engine.configure(
-        "Vertical.TScrollbar",
-        background=palette.button_bg,
-        bordercolor=palette.bg_primary,
-        arrowcolor=palette.fg_secondary,
-        troughcolor=palette.bg_primary,
-        relief="flat",
-        arrowsize=0,
-        gripcount=0,
-        width=10,
-    )
-    style_engine.map(
-        "Vertical.TScrollbar",
-        background=[("active", palette.fg_secondary)],
-    )
-
-    style_engine.configure(
-        "Horizontal.TScrollbar",
-        background=palette.button_bg,
-        bordercolor=palette.bg_primary,
-        arrowcolor=palette.fg_secondary,
-        troughcolor=palette.bg_primary,
-        relief="flat",
-        arrowsize=0,
-        gripcount=0,
-        width=10,
-    )
-    style_engine.map(
-        "Horizontal.TScrollbar",
-        background=[("active", palette.fg_secondary)],
-    )
+    # Scrollbars: slim, flat, no arrows
+    for orientation in ("Vertical", "Horizontal"):
+        scroll_style = f"{orientation}.TScrollbar"
+        style_engine.configure(
+            scroll_style,
+            background=palette.button_hover,
+            bordercolor=palette.bg_primary,
+            lightcolor=palette.button_hover,
+            darkcolor=palette.button_hover,
+            arrowcolor=palette.fg_secondary,
+            troughcolor=palette.bg_primary,
+            relief="flat",
+            arrowsize=11,
+            gripcount=0,
+            width=11,
+        )
+        thumb_states = [
+            ("pressed", palette.fg_disabled),
+            ("active", palette.border_color),
+        ]
+        style_engine.map(
+            scroll_style,
+            background=thumb_states,
+            lightcolor=thumb_states,
+            darkcolor=thumb_states,
+        )

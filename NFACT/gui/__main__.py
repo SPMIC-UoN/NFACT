@@ -122,7 +122,7 @@ def nfact_gui_main(arguments_list: Optional[list] = None) -> None:
     try:
         parsed_dict = parse_gui_args(arguments_list)
         application_instance = NFACTGuiApp(
-            initial_theme=parsed_dict.get("theme", "dark"),
+            initial_theme=parsed_dict.get("theme", "light"),
             initial_config=parsed_dict.get("config"),
             initial_workdir=parsed_dict.get("workdir"),
         )

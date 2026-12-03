@@ -132,27 +132,27 @@ class PipelineTab(BaseModuleTab):
 
         mode_label = ttk.Label(
             mode_card,
-            text="Execution Mode:",
+            text="Run mode:",
             style="BannerTitle.TLabel",
         )
-        mode_label.grid(row=0, column=0, padx=(4, 12), sticky="w")
+        mode_label.grid(row=0, column=0, padx=(4, 10), sticky="w")
 
         segments_container = ttk.Frame(mode_card, style="Surface.TFrame")
         segments_container.grid(row=0, column=1, sticky="w")
 
         radio_form = ttk.Radiobutton(
             segments_container,
-            text="Interactive Parameter Form",
+            text="Parameter form",
             variable=self.use_config_file_var,
             value=False,
             style="Segment.TRadiobutton",
             command=self._on_mode_toggled,
         )
-        radio_form.pack(side="left", padx=(0, 4))
+        radio_form.pack(side="left")
 
         radio_config = ttk.Radiobutton(
             segments_container,
-            text="Pipeline Config File (-c)",
+            text="Pipeline config file (-c)",
             variable=self.use_config_file_var,
             value=True,
             style="Segment.TRadiobutton",
@@ -254,26 +254,26 @@ class PipelineTab(BaseModuleTab):
         stage_specs = [
             StageSpec(
                 key="pp",
-                title="1. Pre-process",
+                title="1. Pre-processing",
                 subtitle="nfact_pp",
                 state="enabled",
             ),
             StageSpec(
                 key="decomp",
-                title="2. Decomp",
-                subtitle="nfact_decomp (Core)",
+                title="2. Decomposition",
+                subtitle="nfact_decomp (required)",
                 state="locked",
                 locked=True,
             ),
             StageSpec(
                 key="qc",
-                title="3. Quality Control",
+                title="3. Quality control",
                 subtitle="nfact_Qc",
                 state="enabled",
             ),
             StageSpec(
                 key="dr",
-                title="4. Dual Reg",
+                title="4. Dual regression",
                 subtitle="nfact_dr",
                 state="enabled",
             ),
@@ -284,9 +284,15 @@ class PipelineTab(BaseModuleTab):
             stages=stage_specs,
             on_toggle=self._on_stage_toggled,
             theme_manager=self.theme_manager,
-            height=56,
+            height=44,
         )
         self.stage_flow_bar.grid(row=0, column=0, sticky="ew")
+
+        ttk.Label(
+            flow_container,
+            text="Click a stage to include or skip it. Decomposition always runs.",
+            style="Muted.Surface.TLabel",
+        ).grid(row=1, column=0, sticky="w", pady=(4, 0))
 
     def _on_stage_toggled(self, stage_key: str, is_enabled: bool) -> None:
         """Handle user toggling a pipeline stage pill.

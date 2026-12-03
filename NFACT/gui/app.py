@@ -39,13 +39,13 @@ class NFACTGuiApp(tk.Tk):
 
     Usage
     -----
-    app = NFACTGuiApp(initial_theme="dark")
+    app = NFACTGuiApp(initial_theme="light")
     app.mainloop()
     """
 
     def __init__(
         self,
-        initial_theme: str = "dark",
+        initial_theme: str = "light",
         initial_config: Optional[str] = None,
         initial_workdir: Optional[str] = None,
     ) -> None:
@@ -72,6 +72,9 @@ class NFACTGuiApp(tk.Tk):
         self.minsize(1024, 680)
 
         self.theme_manager = ThemeManager(initial_theme=initial_theme)
+        # Create named fonts and ttk styles before any widget is built: widgets
+        # that reference a not-yet-existing named font fall back to a default.
+        self.theme_manager.apply_theme(self)
         self.runner = ProcessRunner()
         self.run_controller = RunController(self)
 
@@ -158,7 +161,7 @@ class NFACTGuiApp(tk.Tk):
             items=nav_destinations,
             on_select=self._on_sidebar_select,
             theme_manager=self.theme_manager,
-            width=230,
+            width=200,
         )
         self.sidebar.grid(row=0, column=0, sticky="nsew")
 
@@ -168,7 +171,7 @@ class NFACTGuiApp(tk.Tk):
 
         # Right workspace: Vertical PanedWindow (Top: Pages & Command Bar, Bottom: Logs)
         self.paned_window = ttk.PanedWindow(body_frame, orient="vertical")
-        self.paned_window.grid(row=0, column=1, sticky="nsew", padx=(2, 4), pady=2)
+        self.paned_window.grid(row=0, column=1, sticky="nsew")
 
         upper_container = ttk.Frame(self.paned_window, style="TFrame")
         upper_container.columnconfigure(0, weight=1)
@@ -232,15 +235,42 @@ class NFACTGuiApp(tk.Tk):
             on_validate_callback=self.validate_active_tab,
             theme_manager=self.theme_manager,
         )
-        self.command_bar.grid(row=1, column=0, sticky="ew", pady=(4, 0))
+        self.command_bar.grid(row=1, column=0, sticky="ew")
 
-        self.paned_window.add(upper_container, weight=3)
+        self.paned_window.add(upper_container, weight=4)
 
         # Lower container: Log console drawer
         self.log_console = LogConsole(
             self.paned_window, theme_manager=self.theme_manager
         )
-        self.paned_window.add(self.log_console, weight=2)
+        self.paned_window.add(self.log_console, weight=1)
+        self._sash_initialised = False
+        self.paned_window.bind("<Configure>", self._set_initial_sash, add="+")
+
+    def _set_initial_sash(self, event_obj: Optional[tk.Event] = None) -> None:
+        """Give the parameter form most of the height, leaving a compact log drawer.
+
+        Runs once, on the first resize that gives the pane a usable height.
+
+        Parameters
+        ------------
+        event_obj: Optional[tk.Event]
+            Configure event. Defaults to None.
+
+        Returns
+        --------
+            None: None object
+                Positions the paned window sash.
+        """
+        if self._sash_initialised:
+            return
+        try:
+            pane_height = self.paned_window.winfo_height()
+            if pane_height > 400:
+                self.paned_window.sashpos(0, pane_height - 210)
+                self._sash_initialised = True
+        except tk.TclError:
+            pass
 
     def _on_sidebar_select(self, page_index: int) -> None:
         """Handle page selection from the sidebar.

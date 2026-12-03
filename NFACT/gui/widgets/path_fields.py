@@ -4,14 +4,15 @@ Path selector input fields for files, directories, and multi-file collections.
 
 import os
 import tkinter as tk
-from tkinter import filedialog, font as tkfont, ttk
+from tkinter import filedialog, ttk
 from typing import Callable, Optional, Sequence, Union
 
+from NFACT.gui.theme.fonts import safe_glyph
 from NFACT.gui.widgets.field_label import FieldLabel
 
 
 def _detect_picker_glyphs(root_window: Optional[tk.Widget] = None) -> tuple[str, str]:
-    """Detect whether unicode emoji folder and clear glyphs can render cleanly.
+    """Return the browse-button label and a clear glyph that Tk can render.
 
     Parameters
     ------------
@@ -21,16 +22,9 @@ def _detect_picker_glyphs(root_window: Optional[tk.Widget] = None) -> tuple[str,
     Returns
     --------
         tuple[str, str]: glyph pair
-            (folder_glyph, clear_glyph)
+            (browse_label, clear_glyph)
     """
-    if root_window is not None:
-        try:
-            sample_font = tkfont.nametofont("TkDefaultFont")
-            if sample_font.measure("📁") > 0:
-                return ("📁", "✕")
-        except Exception:
-            pass
-    return ("...", "×")
+    return ("Browse...", safe_glyph("\u2715", "x"))
 
 
 class FileSelectorField(ttk.Frame):
@@ -129,16 +123,16 @@ class FileSelectorField(ttk.Frame):
 
         self.browse_button = ttk.Button(
             input_row,
-            text=f" {browse_glyph} ",
+            text=browse_glyph,
             command=self._on_browse_click,
             style="TButton",
-            width=4,
+            width=9,
         )
         self.browse_button.grid(row=0, column=1, padx=(0, 2))
 
         self.clear_button = ttk.Button(
             input_row,
-            text=f" {clear_glyph} ",
+            text=clear_glyph,
             command=self._on_clear_click,
             style="TButton",
             width=3,
@@ -347,16 +341,16 @@ class DirectorySelectorField(ttk.Frame):
 
         self.browse_button = ttk.Button(
             input_row,
-            text=f" {browse_glyph} ",
+            text=browse_glyph,
             command=self._on_browse_click,
             style="TButton",
-            width=4,
+            width=9,
         )
         self.browse_button.grid(row=0, column=1, padx=(0, 2))
 
         self.clear_button = ttk.Button(
             input_row,
-            text=f" {clear_glyph} ",
+            text=clear_glyph,
             command=self._on_clear_click,
             style="TButton",
             width=3,
@@ -578,7 +572,7 @@ class MultiPathField(ttk.Frame):
 
         self.clear_btn = ttk.Button(
             input_row,
-            text=f" {clear_glyph} ",
+            text=clear_glyph,
             width=3,
             command=self._on_clear,
             style="TButton",

@@ -1,5 +1,5 @@
 """
-Pipeline stage execution flow bar with modern pill toggles and chevron connectors.
+Pipeline stage execution flow bar with flat stage toggles and arrow connectors.
 """
 
 from dataclasses import dataclass
@@ -37,7 +37,7 @@ class StageFlowBar(tk.Canvas):
         stages: list[StageSpec],
         on_toggle: Callable[[str, bool], None],
         theme_manager: Optional[Any] = None,
-        height: int = 56,
+        height: int = 44,
     ) -> None:
         """Initialize pipeline stage flow bar.
 
@@ -52,7 +52,7 @@ class StageFlowBar(tk.Canvas):
         theme_manager: Optional[Any]
             ThemeManager for color synchronization. Defaults to None.
         height: int
-            Canvas height in pixels. Defaults to 56.
+            Canvas height in pixels. Defaults to 44.
 
         Returns
         --------
@@ -64,7 +64,8 @@ class StageFlowBar(tk.Canvas):
             height=height,
             highlightthickness=0,
             borderwidth=0,
-            bg="#6B5598",
+            bg="#F7F7F7",
+            cursor="hand2",
         )
         self.stages = stages
         self.on_toggle = on_toggle
@@ -161,7 +162,7 @@ class StageFlowBar(tk.Canvas):
         bg_surface = (
             palette_tokens["bg_surface"]
             if "bg_surface" in palette_tokens
-            else getattr(palette_tokens, "bg_surface", "#6B5598")
+            else getattr(palette_tokens, "bg_surface", "#F7F7F7")
         )
         self.configure(bg=bg_surface)
         self.redraw()
@@ -184,122 +185,98 @@ class StageFlowBar(tk.Canvas):
         palette = (
             self.theme_manager.get_palette() if self.theme_manager is not None else None
         )
-        accent_color = palette.accent_primary if palette is not None else "#38186A"
-        border_color = palette.border_color if palette is not None else "#8C77B8"
-        bg_surface_alt = palette.bg_surface_alt if palette is not None else "#5E478A"
-        fg_primary = palette.fg_primary if palette is not None else "#FFFFFF"
-        fg_disabled = palette.fg_disabled if palette is not None else "#C4B5E3"
-        status_running = palette.status_running if palette is not None else "#E2D4FF"
-        status_success = palette.status_success if palette is not None else "#4ADE80"
+        def token(name: str, default: str) -> str:
+            return getattr(palette, name) if palette is not None else default
+
+        accent_color = token("accent_primary", "#2A62A6")
+        accent_hover = token("accent_hover", "#1F4F8A")
+        border_color = token("border_color", "#BDBDBD")
+        bg_input = token("bg_input", "#FFFFFF")
+        fg_secondary = token("fg_secondary", "#555555")
+        fg_disabled = token("fg_disabled", "#9A9A9A")
+        status_success = token("status_success", "#2E7D32")
 
         total_width = float(self.winfo_width())
         total_height = float(self.winfo_height())
         if total_width < 100:
             total_width = 700.0
         if total_height < 20:
-            total_height = 56.0
+            total_height = float(self.cget("height"))
 
         stage_count = len(self.stages)
         if stage_count == 0:
             return
 
-        arrow_space = 20.0
-        margin_x = 8.0
+        arrow_space = 28.0
+        margin_x = 1.0
         usable_width = (
             total_width - (2.0 * margin_x) - ((stage_count - 1) * arrow_space)
         )
-        pill_width = max(80.0, usable_width / stage_count)
-        pill_height = total_height - 10.0
-        start_y = 5.0
+        box_width = max(80.0, usable_width / stage_count)
+        start_y = 1.0
+        end_y = total_height - 2.0
+        center_y = (start_y + end_y) / 2.0
 
         for idx, stage in enumerate(self.stages):
-            start_x = margin_x + idx * (pill_width + arrow_space)
-            end_x = start_x + pill_width
-            end_y = start_y + pill_height
-
+            start_x = margin_x + idx * (box_width + arrow_space)
+            end_x = start_x + box_width
             self.pill_regions.append((start_x, start_y, end_x, end_y, stage))
 
-            # Determine colors based on state
-            if stage.state == "enabled":
-                fill_color = accent_color
-                outline_color = accent_color
-                text_color = "#FFFFFF"
-                status_icon = "●"
-            elif stage.state == "skipped":
-                fill_color = ""
-                outline_color = border_color
-                text_color = fg_disabled
-                status_icon = "○"
-            elif stage.state == "locked":
-                fill_color = bg_surface_alt
-                outline_color = border_color
-                text_color = fg_primary
-                status_icon = "🔒"
+            # Stages that will run share the accent colour; skipped stages
+            # are drawn as an empty outlined box.
+            if stage.state in ("enabled", "locked"):
+                fill_color, outline_color = accent_color, accent_hover
+                title_color, subtitle_color = "#FFFFFF", "#DCE7F5"
             elif stage.state == "running":
-                fill_color = status_running
-                outline_color = status_running
-                text_color = "#FFFFFF"
-                status_icon = "◌"
-            else:  # done
-                fill_color = status_success
-                outline_color = status_success
-                text_color = "#FFFFFF"
-                status_icon = "✓"
+                fill_color, outline_color = accent_hover, accent_hover
+                title_color, subtitle_color = "#FFFFFF", "#DCE7F5"
+            elif stage.state == "done":
+                fill_color, outline_color = status_success, status_success
+                title_color, subtitle_color = "#FFFFFF", "#E3F1E4"
+            else:  # skipped
+                fill_color, outline_color = bg_input, border_color
+                title_color, subtitle_color = fg_disabled, fg_disabled
 
-            # Draw pill with rounded corners (two ovals and a rectangle)
-            corner_radius = 6.0
             self.create_rectangle(
-                start_x + corner_radius,
-                start_y,
-                end_x - corner_radius,
-                end_y,
-                fill=fill_color,
-                outline=outline_color,
-            )
-            self.create_oval(
                 start_x,
-                start_y,
-                start_x + 2 * corner_radius,
-                end_y,
-                fill=fill_color,
-                outline=outline_color,
-            )
-            self.create_oval(
-                end_x - 2 * corner_radius,
                 start_y,
                 end_x,
                 end_y,
                 fill=fill_color,
                 outline=outline_color,
+                width=1,
             )
 
-            # Draw text
+            title_text = stage.title
+            if stage.state == "skipped":
+                title_text = f"{stage.title} (skipped)"
             center_x = (start_x + end_x) / 2.0
-            center_y = (start_y + end_y) / 2.0
-
-            title_text = f"{status_icon} {stage.title}"
             self.create_text(
                 center_x,
-                center_y - 9,
+                center_y - 8,
                 text=title_text,
-                fill=text_color,
+                fill=title_color,
                 font="NFACTBodyBold",
             )
             self.create_text(
                 center_x,
-                center_y + 11,
+                center_y + 9,
                 text=stage.subtitle,
-                fill=text_color,
-                font="NFACTCaption",
+                fill=subtitle_color,
+                font="NFACTMonoSmall",
             )
 
-            # Draw chevron connector
+            # Arrow connector to the next stage
             if idx < stage_count - 1:
-                chevron_x = end_x + (arrow_space / 2.0)
-                self.create_text(
-                    chevron_x,
+                arrow_left = end_x + 6.0
+                arrow_right = end_x + arrow_space - 6.0
+                self.create_line(
+                    arrow_left,
                     center_y,
-                    text="›",
-                    fill=fg_disabled,
-                    font="NFACTSection",
+                    arrow_right,
+                    center_y,
+                    fill=fg_secondary,
+                    width=1,
+                    arrow="last",
+                    arrowshape=(8, 9, 4),
                 )

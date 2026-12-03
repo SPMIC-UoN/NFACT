@@ -55,7 +55,7 @@ class CommandBar(ttk.Frame):
             None: None object
                 Constructs command bar widgets and layout.
         """
-        super().__init__(parent_container, style=style, padding=(10, 6))
+        super().__init__(parent_container, style=style, padding=(8, 6))
         self.on_run_callback = on_run_callback
         self.on_stop_callback = on_stop_callback
         self.on_validate_callback = on_validate_callback
@@ -76,17 +76,18 @@ class CommandBar(ttk.Frame):
             main_row,
             height=2,
             wrap="word",
-            background="#2D1B4E",
-            foreground="#FFFFFF",
-            insertbackground="#FFFFFF",
+            background="#1E1E1E",
+            foreground="#E8E8E8",
+            insertbackground="#E8E8E8",
             highlightthickness=1,
-            highlightbackground="#8C77B8",
+            highlightbackground="#BDBDBD",
+            highlightcolor="#BDBDBD",
             borderwidth=0,
-            padx=10,
-            pady=6,
+            padx=8,
+            pady=4,
             font="NFACTMono",
         )
-        self.command_text.grid(row=0, column=0, sticky="ew", padx=(0, 10))
+        self.command_text.grid(row=0, column=0, sticky="ew", padx=(0, 8))
         self.command_text.configure(state="disabled")
 
         # Backward compatibility alias
@@ -106,7 +107,7 @@ class CommandBar(ttk.Frame):
             command=self.copy_command,
             style="Ghost.TButton",
         )
-        self.copy_button.pack(side="left", padx=(0, 6))
+        self.copy_button.pack(side="left", padx=(0, 4))
         HoverTooltip(self.copy_button, "Copy command string to clipboard.")
 
         self.validate_button = ttk.Button(
@@ -116,22 +117,22 @@ class CommandBar(ttk.Frame):
             command=self.validate_action,
             style="TButton",
         )
-        self.validate_button.pack(side="left", padx=(0, 6))
+        self.validate_button.pack(side="left", padx=(0, 4))
         HoverTooltip(self.validate_button, "Check all parameters for required values.")
 
         self.run_button = ttk.Button(
             button_group,
-            text="▶ Run",
-            width=9,
+            text="Run",
+            width=8,
             command=self.run_action,
             style="Accent.TButton",
         )
-        self.run_button.pack(side="left", padx=(0, 6))
+        self.run_button.pack(side="left", padx=(0, 4))
 
         self.stop_button = ttk.Button(
             button_group,
-            text="■ Stop",
-            width=9,
+            text="Stop",
+            width=8,
             command=self.stop_action,
             style="Danger.TButton",
             state="disabled",
@@ -154,19 +155,19 @@ class CommandBar(ttk.Frame):
                 Configures text tags in-place.
         """
         self.command_text.tag_configure(
-            "cmd_prompt", foreground="#C4B5FD", font="NFACTMono"
+            "cmd_prompt", foreground="#7F7F7F", font="NFACTMono"
         )
         self.command_text.tag_configure(
             "cmd_prog", foreground="#FFFFFF", font="NFACTMono"
         )
         self.command_text.tag_configure(
-            "cmd_flag", foreground="#EBE2FF", font="NFACTMono"
+            "cmd_flag", foreground="#8FB8E6", font="NFACTMono"
         )
         self.command_text.tag_configure(
-            "cmd_val", foreground="#FFFFFF", font="NFACTMono"
+            "cmd_val", foreground="#E8E8E8", font="NFACTMono"
         )
         self.command_text.tag_configure(
-            "cmd_path", foreground="#E9D5FF", font="NFACTMono"
+            "cmd_path", foreground="#B5CEA8", font="NFACTMono"
         )
 
     def set_command(self, command_text: str) -> None:
@@ -268,7 +269,7 @@ class CommandBar(ttk.Frame):
 
         self.clipboard_clear()
         self.clipboard_append(command_string)
-        self.copy_button.configure(text="Copied ✓")
+        self.copy_button.configure(text="Copied")
         self.after(1500, self._restore_copy_label)
 
     def _restore_copy_label(self) -> None:
@@ -346,18 +347,19 @@ class CommandBar(ttk.Frame):
         bg_console = (
             palette_tokens["bg_console"]
             if "bg_console" in palette_tokens
-            else getattr(palette_tokens, "bg_console", "#2D1B4E")
+            else getattr(palette_tokens, "bg_console", "#1E1E1E")
         )
         border_color = (
             palette_tokens["border_color"]
             if "border_color" in palette_tokens
-            else getattr(palette_tokens, "border_color", "#8C77B8")
+            else getattr(palette_tokens, "border_color", "#BDBDBD")
         )
         self.command_text.configure(
             background=bg_console,
-            foreground="#FFFFFF",
-            insertbackground="#FFFFFF",
+            foreground="#E8E8E8",
+            insertbackground="#E8E8E8",
             highlightbackground=border_color,
+            highlightcolor=border_color,
         )
         self._configure_syntax_tags()
         self.set_command(self.command_variable.get())
