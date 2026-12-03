@@ -6,7 +6,23 @@ import tkinter as tk
 from tkinter import ttk
 from typing import Any, Optional
 
+from NFACT.gui.theme.fonts import safe_glyph
 
+
+def _chevron(expanded: bool) -> str:
+    """Return the disclosure chevron for the given expansion state.
+
+    Parameters
+    ------------
+    expanded: bool
+        Whether the card is expanded.
+
+    Returns
+    --------
+        str: chevron text
+            Unicode triangle, or ASCII fallback on Tk builds without Xft.
+    """
+    return safe_glyph("\u25be", "-") if expanded else safe_glyph("\u25b8", "+")
 class Card(tk.Frame):
     """Card container frame with disclosure header button, borders, and subtitle.
 
@@ -49,8 +65,9 @@ class Card(tk.Frame):
         """
         super().__init__(
             parent_container,
-            background="#6B5598",
-            highlightbackground="#8C77B8",
+            background="#F7F7F7",
+            highlightbackground="#BDBDBD",
+            highlightcolor="#BDBDBD",
             highlightthickness=1,
             borderwidth=0,
         )
@@ -63,19 +80,19 @@ class Card(tk.Frame):
         self.columnconfigure(0, weight=1)
 
         # Header strip
-        self.header_frame = ttk.Frame(self, style="CardHeader.TFrame", padding=(12, 8))
+        self.header_frame = ttk.Frame(self, style="CardHeader.TFrame", padding=(10, 4))
         self.header_frame.grid(row=0, column=0, sticky="ew")
         self.header_frame.columnconfigure(1, weight=1)
 
         # Chevron indicator
         if self.collapsible:
-            chevron_symbol = "▾" if self.expanded else "▸"
+            chevron_symbol = _chevron(self.expanded)
             self.chevron_label = ttk.Label(
                 self.header_frame,
                 text=chevron_symbol,
                 style="CardChevron.TLabel",
             )
-            self.chevron_label.grid(row=0, column=0, padx=(0, 6), sticky="w")
+            self.chevron_label.grid(row=0, column=0, padx=(0, 4), sticky="w")
         else:
             self.chevron_label = None
 
@@ -94,10 +111,10 @@ class Card(tk.Frame):
                 text=self.card_subtitle,
                 style="CardSubtitle.TLabel",
             )
-            self.subtitle_label.grid(row=0, column=2, padx=(8, 0), sticky="w")
+            self.subtitle_label.grid(row=0, column=2, padx=(12, 0), sticky="e")
 
         # Content container
-        self.content_frame = ttk.Frame(self, style="Surface.TFrame", padding=(12, 10))
+        self.content_frame = ttk.Frame(self, style="Surface.TFrame", padding=(12, 8))
         if self.expanded:
             self.content_frame.grid(row=1, column=0, sticky="nsew")
 
@@ -159,7 +176,7 @@ class Card(tk.Frame):
         """
         self.expanded = True
         if self.chevron_label is not None:
-            self.chevron_label.configure(text="▾")
+            self.chevron_label.configure(text=_chevron(True))
         self.content_frame.grid(row=1, column=0, sticky="nsew")
 
     def collapse(self) -> None:
@@ -178,7 +195,7 @@ class Card(tk.Frame):
             return
         self.expanded = False
         if self.chevron_label is not None:
-            self.chevron_label.configure(text="▸")
+            self.chevron_label.configure(text=_chevron(False))
         self.content_frame.grid_forget()
 
     def is_expanded(self) -> bool:
@@ -231,16 +248,17 @@ class Card(tk.Frame):
         bg_surface = (
             palette_tokens["bg_surface"]
             if "bg_surface" in palette_tokens
-            else getattr(palette_tokens, "bg_surface", "#6B5598")
+            else getattr(palette_tokens, "bg_surface", "#F7F7F7")
         )
         border_color = (
             palette_tokens["border_color"]
             if "border_color" in palette_tokens
-            else getattr(palette_tokens, "border_color", "#8C77B8")
+            else getattr(palette_tokens, "border_color", "#BDBDBD")
         )
         self.configure(
             background=bg_surface,
             highlightbackground=border_color,
+            highlightcolor=border_color,
         )
 
 

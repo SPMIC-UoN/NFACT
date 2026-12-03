@@ -107,29 +107,29 @@ class NavSidebar(ttk.Frame):
                     row=grid_row,
                     column=0,
                     sticky="w",
-                    padx=(14, 8),
-                    pady=(14 if grid_row > 0 else 10, 4),
+                    padx=(12, 8),
+                    pady=(12 if grid_row > 0 else 10, 3),
                 )
                 grid_row += 1
 
             is_selected = item_index == 0
-            row_bg = "#38186A" if is_selected else "#7862A6"
+            row_bg = "#2A62A6" if is_selected else "#E3E3E3"
 
             row_container = tk.Frame(
                 self,
                 background=row_bg,
             )
             row_container.grid(
-                row=grid_row, column=0, sticky="ew", padx=(6, 6), pady=(2, 2)
+                row=grid_row, column=0, sticky="ew", padx=(0, 0), pady=(0, 1)
             )
             row_container.columnconfigure(1, weight=1)
 
             accent_bar = tk.Frame(
                 row_container,
                 width=4,
-                background="#38186A" if is_selected else row_bg,
+                background="#2A62A6" if is_selected else row_bg,
             )
-            accent_bar.grid(row=0, column=0, rowspan=2, sticky="ns", padx=(0, 10))
+            accent_bar.grid(row=0, column=0, rowspan=2, sticky="ns", padx=(0, 8))
 
             title_style = (
                 "NavItemActive.TLabel" if is_selected else "NavItem.TLabel"
@@ -139,7 +139,7 @@ class NavSidebar(ttk.Frame):
                 text=item.title,
                 style=title_style,
             )
-            title_lbl.grid(row=0, column=1, sticky="w", pady=(5, 0))
+            title_lbl.grid(row=0, column=1, sticky="w", pady=(4, 0), padx=(0, 12))
 
             cli_style = "NavCliActive.TLabel" if is_selected else "NavCli.TLabel"
             cli_lbl = ttk.Label(
@@ -147,7 +147,7 @@ class NavSidebar(ttk.Frame):
                 text=item.cli_name,
                 style=cli_style,
             )
-            cli_lbl.grid(row=1, column=1, sticky="w", pady=(0, 5))
+            cli_lbl.grid(row=1, column=1, sticky="w", pady=(0, 4), padx=(0, 12))
 
             self.item_frames.append(row_container)
             self.accent_bars.append(accent_bar)
@@ -199,8 +199,8 @@ class NavSidebar(ttk.Frame):
         palette = (
             self.theme_manager.get_palette() if self.theme_manager is not None else None
         )
-        accent_color = palette.accent_primary if palette is not None else "#38186A"
-        bg_primary = palette.bg_primary if palette is not None else "#7862A6"
+        accent_color = palette.accent_primary if palette is not None else "#2A62A6"
+        bg_primary = palette.bg_surface_alt if palette is not None else "#E3E3E3"
 
         for idx, (row_frame, accent_frame, title_label, cli_label) in enumerate(
             zip(
@@ -237,14 +237,14 @@ class NavSidebar(ttk.Frame):
                 Updates sidebar colors in-place.
         """
         bg_primary = (
-            palette_tokens["bg_primary"]
-            if "bg_primary" in palette_tokens
-            else getattr(palette_tokens, "bg_primary", "#7862A6")
+            palette_tokens["bg_surface_alt"]
+            if "bg_surface_alt" in palette_tokens
+            else getattr(palette_tokens, "bg_surface_alt", "#E3E3E3")
         )
         accent_primary = (
             palette_tokens["accent_primary"]
             if "accent_primary" in palette_tokens
-            else getattr(palette_tokens, "accent_primary", "#38186A")
+            else getattr(palette_tokens, "accent_primary", "#2A62A6")
         )
 
         for idx, (row_frame, accent_frame, title_label, cli_label) in enumerate(

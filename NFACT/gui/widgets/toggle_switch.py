@@ -22,8 +22,8 @@ class ToggleSwitch(tk.Canvas):
         self,
         parent_container: tk.Widget,
         variable: tk.BooleanVar,
-        width: int = 36,
-        height: int = 20,
+        width: int = 32,
+        height: int = 18,
         theme_manager: Optional[Any] = None,
     ) -> None:
         """Initialize toggle switch canvas.
@@ -35,9 +35,9 @@ class ToggleSwitch(tk.Canvas):
         variable: tk.BooleanVar
             Bound boolean variable.
         width: int
-            Width of toggle track in pixels. Defaults to 36.
+            Width of toggle track in pixels. Defaults to 32.
         height: int
-            Height of toggle track in pixels. Defaults to 20.
+            Height of toggle track in pixels. Defaults to 18.
         theme_manager: Optional[Any]
             ThemeManager for color palette updates. Defaults to None.
 
@@ -59,10 +59,11 @@ class ToggleSwitch(tk.Canvas):
         self.track_height = height
         self.theme_manager = theme_manager
 
-        self.color_on = "#38186A"
-        self.color_off = "#4E387A"
+        self.color_on = "#2A62A6"
+        self.color_off = "#B5B5B5"
         self.color_knob = "#FFFFFF"
-        self.bg_parent = "#6B5598"
+        self.bg_parent = "#F7F7F7"
+        self.configure(bg=self.bg_parent, cursor="hand2")
 
         self.bind("<Button-1>", self._on_click)
         self.bind("<space>", self._on_click)
@@ -121,17 +122,17 @@ class ToggleSwitch(tk.Canvas):
         self.color_on = (
             palette_tokens["accent_primary"]
             if "accent_primary" in palette_tokens
-            else getattr(palette_tokens, "accent_primary", "#38186A")
+            else getattr(palette_tokens, "accent_primary", "#2A62A6")
         )
         self.color_off = (
-            palette_tokens["bg_input"]
-            if "bg_input" in palette_tokens
-            else getattr(palette_tokens, "bg_input", "#4E387A")
+            palette_tokens["fg_disabled"]
+            if "fg_disabled" in palette_tokens
+            else getattr(palette_tokens, "fg_disabled", "#B5B5B5")
         )
         self.bg_parent = (
             palette_tokens["bg_surface"]
             if "bg_surface" in palette_tokens
-            else getattr(palette_tokens, "bg_surface", "#6B5598")
+            else getattr(palette_tokens, "bg_surface", "#F7F7F7")
         )
         self.configure(bg=self.bg_parent)
         self.redraw()

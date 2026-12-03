@@ -48,11 +48,11 @@ def nfact_gui_verbose_usage() -> str:
     return """
 Example Usages:
 ---------------
-1. Launch default dark-themed GUI:
+1. Launch default (light-themed) GUI:
    nfact_gui
 
-2. Launch GUI with light theme:
-   nfact_gui --theme light
+2. Launch GUI with dark theme:
+   nfact_gui --theme dark
 
 3. Launch GUI with a pre-loaded pipeline configuration:
    nfact_gui --config /path/to/my_pipeline.config
@@ -90,8 +90,8 @@ def parse_gui_args(
         "--theme",
         dest="theme",
         choices=["dark", "light"],
-        default="dark",
-        help="Initial graphical user interface theme (default: dark)",
+        default="light",
+        help="Initial graphical user interface theme (default: light)",
     )
     parser.add_argument(
         "-c",

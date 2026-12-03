@@ -143,3 +143,40 @@ def create_named_fonts(
             pass
 
     return created_fonts
+
+
+_GLYPH_CACHE: dict[str, bool] = {}
+
+
+def safe_glyph(glyph: str, fallback: str, font_name: str = "NFACTBody") -> str:
+    """Return a unicode glyph if Tk can render it, otherwise an ASCII fallback.
+
+    Tk builds without Xft (core X11 fonts only) cannot draw most non-Latin-1
+    symbols and render them as literal ``\\uXXXX`` escape text instead. This
+    is detected by comparing the measured width of the glyph against the
+    width of its escape sequence.
+
+    Parameters
+    ------------
+    glyph: str
+        Preferred unicode symbol (e.g. "▸").
+    fallback: str
+        ASCII replacement used when the glyph is unavailable.
+    font_name: str
+        Named font used for measurement. Defaults to "NFACTBody".
+
+    Returns
+    --------
+        str: display text
+            The glyph, or the fallback if it cannot be rendered.
+    """
+    if glyph in _GLYPH_CACHE:
+        return glyph if _GLYPH_CACHE[glyph] else fallback
+    try:
+        measure_font = tkfont.nametofont(font_name)
+        escaped = "".join(f"\\u{ord(char):04x}" for char in glyph)
+        is_supported = measure_font.measure(glyph) < measure_font.measure(escaped)
+    except Exception:
+        return fallback
+    _GLYPH_CACHE[glyph] = is_supported
+    return glyph if is_supported else fallback

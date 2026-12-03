@@ -149,9 +149,9 @@ class LogConsole(ttk.Frame):
             text_container,
             wrap="none",
             font="NFACTMono",
-            background="#2D1B4E",
-            foreground="#FFFFFF",
-            insertbackground="#FFFFFF",
+            background="#1E1E1E",
+            foreground="#E8E8E8",
+            insertbackground="#E8E8E8",
             state="disabled",
             borderwidth=0,
             highlightthickness=0,
@@ -328,9 +328,9 @@ class LogConsole(ttk.Frame):
             inspector_text_container,
             wrap="none",
             font="NFACTMono",
-            background="#2D1B4E",
-            foreground="#FFFFFF",
-            insertbackground="#FFFFFF",
+            background="#1E1E1E",
+            foreground="#E8E8E8",
+            insertbackground="#E8E8E8",
             state="disabled",
             borderwidth=0,
             highlightthickness=0,
@@ -377,33 +377,33 @@ class LogConsole(ttk.Frame):
         """
         self.current_palette = palette_dict
         bg_console = (
-            palette_dict.get("bg_console", "#2D1B4E")
+            palette_dict.get("bg_console", "#1E1E1E")
             if hasattr(palette_dict, "get")
-            else "#2D1B4E"
+            else "#1E1E1E"
         )
         accent_primary = (
-            palette_dict.get("accent_primary", "#38186A")
+            palette_dict.get("accent_primary", "#2A62A6")
             if hasattr(palette_dict, "get")
-            else "#38186A"
+            else "#2A62A6"
         )
 
         # Stream text styling
         self.stream_text.configure(
             background=bg_console,
-            foreground="#FFFFFF",
-            insertbackground="#FFFFFF",
+            foreground="#E8E8E8",
+            insertbackground="#E8E8E8",
             selectbackground=accent_primary,
-            selectforeground="#FFFFFF",
+            selectforeground="#E8E8E8",
         )
         configure_ansi_tags(self.stream_text, palette_dict)
 
         # Inspector text styling
         self.inspector_text.configure(
             background=bg_console,
-            foreground="#FFFFFF",
-            insertbackground="#FFFFFF",
+            foreground="#E8E8E8",
+            insertbackground="#E8E8E8",
             selectbackground=accent_primary,
-            selectforeground="#FFFFFF",
+            selectforeground="#E8E8E8",
         )
         configure_ansi_tags(self.inspector_text, palette_dict)
 

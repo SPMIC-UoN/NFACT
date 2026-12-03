@@ -314,9 +314,9 @@ class ConfigTab(BaseModuleTab):
             text_frame,
             height=14,
             font="NFACTMonoSmall",
-            background="#2D1B4E",
-            foreground="#FFFFFF",
-            insertbackground="#FFFFFF",
+            background="#1E1E1E",
+            foreground="#E8E8E8",
+            insertbackground="#E8E8E8",
             wrap="none",
             borderwidth=0,
             highlightthickness=0,
@@ -366,19 +366,19 @@ class ConfigTab(BaseModuleTab):
         bg_console = (
             palette_dict["bg_console"]
             if "bg_console" in palette_dict
-            else getattr(palette_dict, "bg_console", "#2D1B4E")
+            else getattr(palette_dict, "bg_console", "#1E1E1E")
         )
         accent_primary = (
             palette_dict["accent_primary"]
             if "accent_primary" in palette_dict
-            else getattr(palette_dict, "accent_primary", "#38186A")
+            else getattr(palette_dict, "accent_primary", "#2A62A6")
         )
         self.json_text.configure(
             background=bg_console,
-            foreground="#FFFFFF",
-            insertbackground="#FFFFFF",
+            foreground="#E8E8E8",
+            insertbackground="#E8E8E8",
             selectbackground=accent_primary,
-            selectforeground="#FFFFFF",
+            selectforeground="#E8E8E8",
         )
 
     def _load_json_file(self) -> None:

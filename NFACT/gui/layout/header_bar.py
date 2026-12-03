@@ -70,7 +70,7 @@ class HeaderBar(ttk.Frame):
             None: None object
                 Constructs header elements.
         """
-        super().__init__(parent_container, style=style, padding=(12, 6, 12, 6))
+        super().__init__(parent_container, style=style, padding=(12, 6, 10, 0))
         self.current_workdir = current_workdir
         self.theme_manager = theme_manager
         self.on_change_workdir = on_change_workdir
@@ -88,7 +88,7 @@ class HeaderBar(ttk.Frame):
             height=18,
             highlightthickness=0,
             borderwidth=0,
-            bg="#6B5598",
+            bg="#F7F7F7",
         )
         self.logo_canvas.pack(side="left", padx=(0, 6))
         self._draw_diamond_logo()
@@ -109,12 +109,18 @@ class HeaderBar(ttk.Frame):
 
         # 2. Centre: Working Directory Chip
         workdir_group = ttk.Frame(self, style=style)
-        workdir_group.grid(row=0, column=1, sticky="w", padx=8)
+        workdir_group.grid(row=0, column=1, sticky="e", padx=8)
 
-        truncated_text = _truncate_path_middle(self.current_workdir)
+        ttk.Label(
+            workdir_group,
+            text="Working directory:",
+            style="Header.TLabel",
+        ).pack(side="left", padx=(0, 2))
+
+        truncated_text = _truncate_path_middle(self.current_workdir, 48)
         self.workdir_button = ttk.Button(
             workdir_group,
-            text=f" 📂 {truncated_text} ",
+            text=truncated_text,
             command=self._select_working_directory,
             style="Ghost.TButton",
         )
@@ -129,26 +135,26 @@ class HeaderBar(ttk.Frame):
         controls_group.grid(row=0, column=2, sticky="e")
 
         theme_icon = (
-            "☀ Light Mode"
+            "Light theme"
             if self.theme_manager.current_theme == "dark"
-            else "☾ Dark Mode"
+            else "Dark theme"
         )
         self.theme_button = ttk.Button(
             controls_group,
             text=theme_icon,
             command=self.on_toggle_theme,
             style="Header.TButton",
-            width=12,
+            width=11,
         )
         self.theme_button.pack(side="left", padx=(0, 6))
-        HoverTooltip(self.theme_button, "Toggle between Dark and Light color modes.")
+        HoverTooltip(self.theme_button, "Switch between the light and dark themes.")
 
         self.about_button = ttk.Button(
             controls_group,
-            text="ⓘ About",
+            text="About",
             command=self._show_about_dialog,
             style="Header.TButton",
-            width=8,
+            width=6,
         )
         self.about_button.pack(side="left")
 
@@ -175,8 +181,8 @@ class HeaderBar(ttk.Frame):
         palette = (
             self.theme_manager.get_palette() if self.theme_manager is not None else None
         )
-        accent_color = palette.accent_primary if palette is not None else "#38186A"
-        bg_surface = palette.bg_surface if palette is not None else "#6B5598"
+        accent_color = palette.accent_primary if palette is not None else "#2A62A6"
+        bg_surface = palette.bg_surface if palette is not None else "#F7F7F7"
         self.logo_canvas.configure(bg=bg_surface)
         self.logo_canvas.create_polygon(
             9,
@@ -210,8 +216,8 @@ class HeaderBar(ttk.Frame):
         )
         if new_dir:
             self.current_workdir = new_dir
-            truncated_name = _truncate_path_middle(new_dir)
-            self.workdir_button.configure(text=f" 📂 {truncated_name} ")
+            truncated_name = _truncate_path_middle(new_dir, 48)
+            self.workdir_button.configure(text=truncated_name)
             self.workdir_tooltip.tooltip_text = (
                 f"Working Directory: {new_dir}\nClick to change."
             )
@@ -234,7 +240,7 @@ class HeaderBar(ttk.Frame):
             None: None object
                 Updates theme button text.
         """
-        button_text = "☀ Light Mode" if current_theme_name == "dark" else "☾ Dark Mode"
+        button_text = "Light theme" if current_theme_name == "dark" else "Dark theme"
         self.theme_button.configure(text=button_text)
 
     def _show_about_dialog(self) -> None:

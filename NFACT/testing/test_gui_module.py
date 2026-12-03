@@ -544,13 +544,13 @@ class TestThemeManager:
         """
         manager = ThemeManager(initial_theme="dark")
         dark_pal = manager.get_palette()
-        assert dark_pal["bg_primary"] == "#7862A6"
-        assert dark_pal["accent_primary"] == "#38186A"
+        assert dark_pal["bg_primary"] == "#2B2B2B"
+        assert dark_pal["accent_primary"] == "#3A78C2"
 
         manager.set_theme("light")
         light_pal = manager.get_palette()
-        assert light_pal["bg_primary"] == "#EFEBF7"
-        assert light_pal["accent_primary"] == "#38186A"
+        assert light_pal["bg_primary"] == "#ECECEC"
+        assert light_pal["accent_primary"] == "#2A62A6"
 
     def test_theme_toggle_callback(self, tk_root_fixture: tk.Tk) -> None:
         """
@@ -1038,12 +1038,12 @@ class TestNFACTGuiApp:
             # Toggle theme to light
             app.toggle_theme()
             assert app.theme_manager.current_theme == "light"
-            assert "Dark Mode" in app.theme_toggle_btn.cget("text")
+            assert "Dark theme" in app.theme_toggle_btn.cget("text")
 
             # Toggle theme back to dark
             app.toggle_theme()
             assert app.theme_manager.current_theme == "dark"
-            assert "Light Mode" in app.theme_toggle_btn.cget("text")
+            assert "Light theme" in app.theme_toggle_btn.cget("text")
 
             # Update working directory
             initial_dir = app.current_workdir
