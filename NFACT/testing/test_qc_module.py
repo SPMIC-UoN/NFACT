@@ -12,7 +12,9 @@ from NFACT.qc.nfactQc_args import nfact_Qc_splash
 from NFACT.qc.nfactQc_functions import (
     binary_mask,
     check_Qc_dir,
+    create_cifti_hitmap,
     create_gifti_hitmap,
+    cifti_volume_models,
     create_nifti_hitmap,
     extract_seeds_from_log,
     get_data,
@@ -290,3 +292,89 @@ def test_nfactqc_dir_check_and_main(tmp_path: Path) -> None:
     nfactQc_main(qc_main_args)
     assert (decomp_study / "nfactQc").exists()
     assert len(list((decomp_study / "nfactQc").glob("*.nii.gz"))) > 0
+
+
+def test_cifti_hitmap_uses_input_volume_without_logs(tmp_path: Path) -> None:
+    """
+    Function to test that a cifti hitmap with subcortical voxels
+    is built from the input cifti's own brain models, without the
+    nfact_decomp logs or the seed files they name.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    from nibabel.cifti2 import BrainModelAxis, Cifti2Header, Cifti2Image, ScalarAxis
+
+    from NFACT.base.imagehandling import get_cifti_data
+
+    n_vertices = 5
+    volume_mask = np.zeros((3, 4, 5), dtype=bool)
+    volume_mask[1, 1, 1:4] = True
+    volume_mask[2, 3, 0] = True
+    models = (
+        BrainModelAxis.from_mask(np.ones(n_vertices, dtype=bool), name="CortexLeft")
+        + BrainModelAxis.from_mask(np.ones(n_vertices, dtype=bool), name="CortexRight")
+        + BrainModelAxis.from_mask(
+            volume_mask, name="ThalamusLeft", affine=np.diag([2, 2, 2, 1])
+        )
+    )
+    rng = np.random.default_rng(0)
+    data = rng.random((4, len(models))).astype(np.float32)
+    grey_path = tmp_path / "G_NMF_dim4.dscalar.nii"
+    nb.save(
+        Cifti2Image(data, Cifti2Header.from_axes((ScalarAxis(list("abcd")), models))),
+        str(grey_path),
+    )
+
+    grey = nb.load(str(grey_path))
+    volume_models = cifti_volume_models(grey)
+    assert len(volume_models) == int(volume_mask.sum())
+
+    qc_dir = tmp_path / "nfactQc"
+    qc_dir.mkdir()
+    out_name = str(qc_dir / "G_NMF_dim4")
+    create_cifti_hitmap(get_cifti_data(str(grey_path)), out_name, 0, volume_models)
+
+    hitmap = nb.load(f"{out_name}.dscalar.nii")
+    hitmap_models = hitmap.header.get_axis(1)
+    assert int(hitmap_models.volume_mask.sum()) == int(volume_mask.sum())
+    assert np.array_equal(
+        hitmap_models.voxel[hitmap_models.volume_mask], volume_models.voxel
+    )
+    assert np.allclose(hitmap_models.affine, np.diag([2, 2, 2, 1]))
+    # every voxel has non-zero loadings in all 4 components
+    assert np.all(hitmap.get_fdata()[0, hitmap_models.volume_mask] == 4)
+
+
+def test_cifti_volume_models_surface_only(tmp_path: Path) -> None:
+    """
+    Function to test cifti_volume_models returns None for a
+    surface-only cifti.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    from nibabel.cifti2 import BrainModelAxis, Cifti2Header, Cifti2Image, ScalarAxis
+
+    models = BrainModelAxis.from_mask(np.ones(4, dtype=bool), name="CortexLeft")
+    path = tmp_path / "surface.dscalar.nii"
+    nb.save(
+        Cifti2Image(
+            np.ones((1, 4), dtype=np.float32),
+            Cifti2Header.from_axes((ScalarAxis(["a"]), models)),
+        ),
+        str(path),
+    )
+    assert cifti_volume_models(nb.load(str(path))) is None

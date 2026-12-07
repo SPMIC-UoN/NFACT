@@ -5,6 +5,8 @@
 ### Bug fixes
 - nfact_stats accepts a lower case --algo (e.g. nmf). Before, it looked for G_nmf_* files that do not exist
 - `python -m NFACT.qc` now runs QC instead of only parsing the arguments
+- --algo is case insensitive in every command (NMF, nmf, Nmf) and ignores surrounding spaces
+- nfact_Qc no longer crashes with a TypeError on CIFTI components with subcortical voxels when the decomp logs or seed files are unavailable. The volume part of the QC CIFTI now comes from the input CIFTI itself
 
 ### New Features
 - nfact_inspect: describe NFACT outputs (stages, algorithms, dims, formats, subjects, arguments) from headers only, with --json
