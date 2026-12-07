@@ -107,7 +107,7 @@ def nfact_config_spalsh() -> str:
     """
 
     col = colours()
-    return f"""
+    return rf"""
 {col["pink"]} 
  _   _______ ___  _____ _____                    __ _       
 | \ | |  ___/ _ \/  __ \_   _|                  / _(_)      
@@ -598,9 +598,10 @@ def zip_nfact_pp_dir(nfact_pp_dir: str) -> None:
         if fdt_mat.is_file():
             print("Working on subject:", Path(fdt_mat).parents[1].name)
             try:
-                with open(fdt_mat, "rb") as f_in, lz4.frame.open(
-                    str(fdt_mat) + ".lz4", "wb"
-                ) as f_out:
+                with (
+                    open(fdt_mat, "rb") as f_in,
+                    lz4.frame.open(str(fdt_mat) + ".lz4", "wb") as f_out,
+                ):
                     shutil.copyfileobj(f_in, f_out)
                     fdt_mat.unlink()
             except Exception as e:

@@ -60,7 +60,7 @@ def nfact_Qc_splash() -> str:
     str: splash
     """
     col = colours()
-    return f"""
+    return rf"""
 {col["pink"]} 
  _   _ ______   ___   _____  _____     ___     ____ 
 | \ | ||  ___| / _ \ /  __ \|_   _|   / _ \   / ___|

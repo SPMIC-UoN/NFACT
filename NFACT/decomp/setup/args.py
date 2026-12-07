@@ -279,13 +279,13 @@ def nfact_decomp_splash() -> str:
     str: splash
     """
     col = colours()
-    return f"""
+    return rf"""
 {col["pink"]} 
  _   _ ______   ___   _____  _____  ______  _____  _____  _____ ___  ___ _____ 
-| \ | ||  ___| / _ \ /  __ \|_   _| |  _  \|  ___|/  __ \|  _  ||  \/  || ___ \\
+| \ | ||  ___| / _ \ /  __ \|_   _| |  _  \|  ___|/  __ \|  _  ||  \/  || ___ \
 |  \| || |_   / /_\ \| /  \/  | |   | | | || |__  | /  \/| | | || .  . || |_/ /
 | . ` ||  _|  |  _  || |      | |   | | | ||  __| | |    | | | || |\/| ||  __/ 
-| |\  || |    | | | || \__/\  | |   | |/ / | |___ | \__/\\\ \_/ /| |  | || |    
+| |\  || |    | | | || \__/\  | |   | |/ / | |___ | \__/\\ \_/ /| |  | || |    
 \_| \_/\_|    \_| |_/ \____/  \_/   |___/  \____/  \____/ \___/ \_|  |_/\_| 
 {col["reset"]} 
 """
@@ -305,7 +305,7 @@ def nfact_decomp_usage():
     None
     """
     col = colours()
-    return f"""
+    return rf"""
 {col["darker_pink"]}Basic NMF with volume seeds usage:{col["reset"]}
     nfact_decomp --list_of_subjects /absolute path/sub_list \ 
                  --seeds /absolute path/seeds.txt \ 
