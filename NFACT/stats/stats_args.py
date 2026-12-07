@@ -68,7 +68,7 @@ def usage_message() -> None:
 NFACT Stats has three sub functions. 
     - loadings. Calculates How similar the dual regression is to the group level
     - statsmap. Creates from given component numbers a single map of those components
-    - interp. Defines group components by their Dice overlap with an atlas
+    - interp. Defines group components by their Dice overlap with grey and/or white matter atlases
 
 RUN: 
 nfact_stats loadings --help 
@@ -262,7 +262,8 @@ def interp_args(args) -> None:
     """
     col = colours()
     interp_parser = args.add_parser(
-        "interp", help="Define group components by Dice overlap with an atlas"
+        "interp",
+        help="Define group components by Dice overlap with grey and/or white matter atlases",
     )
     interp_parser.add_argument(
         "-O",
@@ -284,7 +285,7 @@ def interp_args(args) -> None:
     nfact_decomp_folder(decomp_args)
     algo_arg(decomp_args)
     atlas_args = interp_parser.add_argument_group(
-        f"{col['pink']}Atlas options{col['reset']}"
+        f"{col['pink']}Grey matter atlas options{col['reset']}"
     )
     atlas_args.add_argument(
         "-A",
@@ -303,8 +304,8 @@ def interp_args(args) -> None:
         dest="labels",
         default=None,
         help="""
-        csv of label names. First column is the label value,
-        second is the name. Overrides names stored in the atlas.
+        csv of label names (first column label value, second name)
+        or an FSL atlas xml. Overrides names stored in the atlas.
         Required to name a nifti atlas.
         """,
     )
@@ -338,8 +339,8 @@ def interp_args(args) -> None:
         default=2,
         type=float,
         help="""
-        Z score to threshold each component at before
-        binarising. Default is 2. 0 is no thresholding.
+        Z score to threshold each grey and white matter component
+        at before binarising. Default is 2. 0 is no thresholding.
         """,
     )
     atlas_args.add_argument(
@@ -348,8 +349,53 @@ def interp_args(args) -> None:
         dest="name",
         default="atlas",
         help="""
-        Name of the atlas used to name the output
-        (<name>_<algo>_dim<dim>_definitions.csv).
+        Name of the grey matter atlas used to name the output
+        (G_<name>_<algo>_dim<dim>_definitions.csv). Default is atlas.
+        """,
+    )
+    wm_args = interp_parser.add_argument_group(
+        f"{col['darker_pink']}White matter atlas options{col['reset']}"
+    )
+    wm_args.add_argument(
+        "-W",
+        "--wm_atlas",
+        dest="wm_atlas",
+        default=None,
+        help="""
+        White matter atlas nifti, in the same space as the white
+        matter components (i.e MNI). A 3D image of integer labels
+        (i.e JHU-ICBM-labels) or a 4D probabilistic atlas with one
+        volume per tract (i.e XTRACT, JHU-ICBM-tracts-prob).
+        """,
+    )
+    wm_args.add_argument(
+        "--wm_labels",
+        dest="wm_labels",
+        default=None,
+        help="""
+        csv (first column label value, or volume number from 0 for a
+        4D atlas, second name) or an FSL atlas xml
+        (i.e $FSLDIR/data/atlases/XTRACT.xml) of white matter label names.
+        """,
+    )
+    wm_args.add_argument(
+        "--wm_prob_threshold",
+        dest="wm_prob_threshold",
+        default=25,
+        type=float,
+        help="""
+        Percentage to threshold each tract of a 4D probabilistic
+        atlas at. Default is 25. Atlases stored as 0 to 1 are
+        treated as proportions.
+        """,
+    )
+    wm_args.add_argument(
+        "--wm_name",
+        dest="wm_name",
+        default="wm_atlas",
+        help="""
+        Name of the white matter atlas used to name the output
+        (W_<wm_name>_<algo>_dim<dim>_definitions.csv). Default is wm_atlas.
         """,
     )
 
