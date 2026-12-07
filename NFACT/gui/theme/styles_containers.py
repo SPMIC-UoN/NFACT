@@ -112,9 +112,7 @@ def configure_container_styles(style_engine: ttk.Style, palette: Palette) -> Non
         font="NFACTBodyBold",
         padding=(6, 3),
     )
-    style_engine.map(
-        "Treeview.Heading", background=[("active", palette.button_hover)]
-    )
+    style_engine.map("Treeview.Heading", background=[("active", palette.button_hover)])
 
     # Progressbar
     style_engine.configure(

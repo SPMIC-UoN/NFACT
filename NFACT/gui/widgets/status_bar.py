@@ -7,6 +7,8 @@ import tkinter as tk
 from tkinter import ttk
 
 from NFACT.gui.theme.fonts import safe_glyph
+
+
 def _get_app_version() -> str:
     """Retrieve installed NFACT version string or provide fallback.
 

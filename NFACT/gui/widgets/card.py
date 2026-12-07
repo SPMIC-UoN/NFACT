@@ -23,6 +23,8 @@ def _chevron(expanded: bool) -> str:
             Unicode triangle, or ASCII fallback on Tk builds without Xft.
     """
     return safe_glyph("\u25be", "-") if expanded else safe_glyph("\u25b8", "+")
+
+
 class Card(tk.Frame):
     """Card container frame with disclosure header button, borders, and subtitle.
 

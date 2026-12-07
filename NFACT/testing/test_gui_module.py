@@ -1126,4 +1126,3 @@ class TestNfactGuiMain:
             with patch("NFACT.gui.app.NFACTGuiApp", return_value=mock_instance):
                 nfact_gui_main(["--theme", "dark"])
                 mock_instance.mainloop.assert_called_once()
-

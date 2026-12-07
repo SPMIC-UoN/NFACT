@@ -202,9 +202,7 @@ def configure_input_styles(style_engine: ttk.Style, palette: Palette) -> None:
                             "Button.padding",
                             {
                                 "sticky": "nswe",
-                                "children": [
-                                    ("Radiobutton.label", {"sticky": "nswe"})
-                                ],
+                                "children": [("Radiobutton.label", {"sticky": "nswe"})],
                             },
                         )
                     ],
