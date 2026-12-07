@@ -2,6 +2,7 @@ import os
 import json
 from datetime import datetime
 import shutil
+from glob import glob
 from NFACT.base.utils import error_and_exit, colours
 
 
@@ -151,3 +152,27 @@ def get_current_date() -> str:
     """
     now = datetime.now()
     return now.strftime("%Y_%m_%d_%H_%M_%S")
+
+
+def dim_files(directory: str, prefix: str, dim: int) -> list:
+    """
+    Function to glob {prefix}_dim{dim} files
+    without matching other dims
+    (i.e dim5 must not match dim50)
+
+    Parameters
+    ----------
+    directory: str
+        directory to search
+    prefix: str
+        file prefix, i.e G_sub-01
+    dim: int
+        number of dimensions
+
+    Returns
+    -------
+    list: list object
+        sorted list of files
+    """
+    stem = os.path.join(directory, f"{prefix}_dim{dim}")
+    return sorted(glob(f"{stem}.*") + glob(f"{stem}_*"))

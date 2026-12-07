@@ -9,7 +9,8 @@ the same format it came in.
 
 from NFACT.base.imagehandling import imaging_type, save_volume
 from NFACT.base.utils import colours, error_and_exit
-from glob import glob
+from NFACT.base.matrix_handling import threshold_component
+from NFACT.base.filesystem import dim_files
 import numpy as np
 import re
 import os
@@ -34,35 +35,6 @@ def subject_variability_map(group_comp: np.ndarray, sub_data: np.ndarray) -> np.
         from group
     """
     return (sub_data - np.mean(group_comp)) / np.std(group_comp)
-
-
-def threshold_component(component: np.ndarray, mask: np.ndarray, zscore: float):
-    """
-    Function to threshold a single component
-    in place. Values below mean + zscore * std
-    (calculated within the mask) are set to zero.
-
-    Parameters
-    ----------
-    component: np.ndarray
-        component of any shape
-    mask: np.ndarray
-        boolean mask of same shape as component
-        of elements to calculate the threshold from
-    zscore: float
-        z score to threshold at
-
-    Returns
-    -------
-    component: np.ndarray
-        thresholded component
-    """
-    values = component[mask]
-    if values.size == 0:
-        return component
-    threshold = values.mean() + zscore * values.std()
-    component[component < threshold] = 0.0
-    return component
 
 
 def merge_components(data_to_merge: np.ndarray, comp: list, threshold: float):
@@ -154,30 +126,6 @@ def merge_volumes(subjects: list, comp: list, threshold: float) -> np.ndarray:
     return np.stack(
         [create_vol_map(subj, comp, threshold) for subj in subjects], axis=3
     )
-
-
-def dim_files(directory: str, prefix: str, dim: int) -> list:
-    """
-    Function to glob {prefix}_dim{dim} files
-    without matching other dims
-    (i.e dim5 must not match dim50)
-
-    Parameters
-    ----------
-    directory: str
-        directory to search
-    prefix: str
-        file prefix, i.e G_sub-01
-    dim: int
-        number of dimensions
-
-    Returns
-    -------
-    list: list object
-        sorted list of files
-    """
-    stem = os.path.join(directory, f"{prefix}_dim{dim}")
-    return sorted(glob(f"{stem}.*") + glob(f"{stem}_*"))
 
 
 def subject_files(subject_path: str, img_type: str, dim: int) -> list:

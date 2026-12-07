@@ -5,8 +5,8 @@ from NFACT.base.setup import (
     get_paths,
     check_nfact_decomp_directory,
 )
+from NFACT.base.filesystem import dim_files
 import os
-import glob
 
 
 class NFACTStats:
@@ -69,11 +69,8 @@ def get_group_level_decomp(args: dict, paths: dict) -> dict:
     args["group_white"] = os.path.join(
         paths["component_path"], f"W_{args['algo']}_dim{args['dim']}.nii.gz"
     )
-    group_grey_stem = os.path.join(
-        paths["component_path"], f"G_{args['algo']}_dim{args['dim']}"
-    )
-    args["group_grey"] = sorted(
-        glob.glob(f"{group_grey_stem}.*") + glob.glob(f"{group_grey_stem}_*")
+    args["group_grey"] = dim_files(
+        paths["component_path"], f"G_{args['algo']}", args["dim"]
     )
     del paths
     return args

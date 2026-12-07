@@ -105,6 +105,91 @@ def test_stats_component_loadings_run(tmp_path: Path) -> None:
     assert np.allclose(results["grey_correlations"][0], 1.0, atol=1e-2)
 
 
+def test_component_loadings_threshold_and_multiple_grey_files(tmp_path: Path) -> None:
+    """
+    Function to test component loadings with thresholding at a low dim and
+    grey matter split over several files (L/R surfaces and a volume)
+    given in a different order for the group and subjects.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    from NFACT.base.matrix_handling import threshold_columns
+
+    rng = np.random.default_rng(0)
+    n_comps = 3
+    group_dir = tmp_path / "group"
+    dr_dir = tmp_path / "dr"
+    group_dir.mkdir()
+    dr_dir.mkdir()
+
+    white = np.zeros((8, 8, 8, n_comps))
+    white[2:6, 2:6, 2:6] = rng.gamma(1.0, 1.0, (4, 4, 4, n_comps))
+    left = rng.gamma(1.0, 1.0, (200, n_comps))
+    right = rng.gamma(1.0, 1.0, (200, n_comps)) * 5
+    thalamus = np.zeros((8, 8, 8, n_comps))
+    thalamus[1:4, 1:4, 1:4] = rng.gamma(1.0, 1.0, (3, 3, 3, n_comps))
+
+    def write(directory: Path, prefix: str) -> list:
+        nb.save(
+            nb.Nifti1Image(white, np.eye(4)),
+            str(directory / f"W_{prefix}_dim{n_comps}.nii.gz"),
+        )
+        grey_files = []
+        for seed, data in (("left_seed", left), ("right_seed", right)):
+            path = directory / f"G_{prefix}_dim{n_comps}_{seed}.func.gii"
+            darrays = [
+                nb.gifti.GiftiDataArray(np.asarray(col, dtype=np.float32))
+                for col in data.T
+            ]
+            nb.GiftiImage(darrays=darrays).to_filename(str(path))
+            grey_files.append(str(path))
+        path = directory / f"G_{prefix}_dim{n_comps}_thalamus.nii.gz"
+        nb.save(nb.Nifti1Image(thalamus, np.eye(4)), str(path))
+        grey_files.append(str(path))
+        return grey_files
+
+    group_grey = write(group_dir, "NMF")
+    write(dr_dir, "sub-01")
+    # files from another dim must not be picked up for the subject
+    nb.save(
+        nb.Nifti1Image(white[..., :1] * 0, np.eye(4)),
+        str(dr_dir / "W_sub-01_dim30.nii.gz"),
+    )
+
+    loadings = Component_loading(
+        white_group_component_path=str(group_dir / f"W_NMF_dim{n_comps}.nii.gz"),
+        grey_group_component_path=group_grey[::-1],
+        dim=str(n_comps),
+        threshold=2,
+    ).run([str(dr_dir / "sub-01")])
+
+    # Subject == group, so every component should load at 1, provided the
+    # grey files are stacked in the same order and thresholding keeps
+    # voxels in every component.
+    assert np.allclose(loadings["white_correlations"], 1.0)
+    assert np.allclose(loadings["grey_correlations"], 1.0)
+
+    # Thresholding is per component (column), within non-zero voxels
+    flat_white = white.reshape(-1, n_comps)
+    thresholded = threshold_columns(flat_white, 2)
+    in_mask = flat_white.any(axis=1)
+    for comp in range(n_comps):
+        values = flat_white[in_mask, comp]
+        cut_off = values.mean() + 2 * values.std()
+        kept = thresholded[:, comp] != 0
+        assert kept.any()
+        assert np.all(flat_white[kept, comp] >= cut_off)
+        assert np.all(flat_white[in_mask & ~kept, comp] < cut_off)
+    assert np.array_equal(threshold_columns(flat_white, 0), flat_white)
+
+
 def test_save_components_csv_and_npy(tmp_path: Path) -> None:
     """
     Function to test save_components writing .csv and .npy outputs.
