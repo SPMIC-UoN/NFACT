@@ -240,6 +240,67 @@ def thresholding(component: np.ndarray, zscore_val: int) -> np.ndarray:
     return component
 
 
+def threshold_component(component: np.ndarray, mask: np.ndarray, zscore: float):
+    """
+    Function to threshold a single component
+    in place. Values below mean + zscore * std
+    (calculated within the mask) are set to zero.
+
+    Parameters
+    ----------
+    component: np.ndarray
+        component of any shape
+    mask: np.ndarray
+        boolean mask of same shape as component
+        of elements to calculate the threshold from
+    zscore: float
+        z score to threshold at
+
+    Returns
+    -------
+    component: np.ndarray
+        thresholded component
+    """
+    values = component[mask]
+    if values.size == 0:
+        return component
+    threshold = values.mean() + zscore * values.std()
+    component[component < threshold] = 0.0
+    return component
+
+
+def threshold_columns(data: np.ndarray, zscore: float) -> np.ndarray:
+    """
+    Function to threshold every component of an
+    array where components are the last axis
+    (i.e voxels x components or x, y, z, components).
+
+    Each component is thresholded at mean + zscore * std
+    of the elements that are non-zero in any component,
+    so image background (or a medial wall) does not
+    lower the threshold. A zscore of 0 means no thresholding.
+
+    Parameters
+    ----------
+    data: np.ndarray
+        components with components as the last axis
+    zscore: float
+        z score to threshold at
+
+    Returns
+    -------
+    np.ndarray: array
+        thresholded copy of data
+    """
+    thresholded = np.array(data, dtype=np.float64)
+    if not zscore:
+        return thresholded
+    mask = np.any(thresholded != 0, axis=-1)
+    for idx in range(thresholded.shape[-1]):
+        threshold_component(thresholded[..., idx], mask, zscore)
+    return thresholded
+
+
 def thresholding_components(
     threshold_val: int, path_to_coords: str, seeds: list, components: dict
 ) -> dict:

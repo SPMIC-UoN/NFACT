@@ -52,11 +52,21 @@ Statsmap
 ========
 
 This creates statistical maps to be used in PALM or Randomise. 
-The statistical maps are 3D niftis (white matter) and ciftis (grey matter) of combined combined components. 
+The selected components are thresholded and then summed into a single map.
 This can be done on a group level or on a subject level. If it is done on a group level then images are 3D of just combined components. 
 If it is done on a subject level then output is a 4D image with subject as the 4th dim (ready for palm/randomise)
 
-**please note** statsmap can currently only accept ciftis for the grey matter.
+White matter is always a nifti. Grey matter can be a cifti (dscalar), gifti surfaces, nifti volumes, or a mix of gifti and nifti seeds. 
+Grey matter maps are saved in the same format as the input:
+
+- cifti: ``G_<map_name>.dscalar.nii``
+- gifti/nifti: one file per seed, i.e ``G_<map_name>_left_seed.func.gii``, ``G_<map_name>_right_seed.func.gii``, ``G_<map_name>_<seed>.nii.gz``
+
+At the subject level variance maps (``variance_W_<map_name>`` and ``variance_G_<map_name>``) of each subject against the group map are also created unless ``--skip`` is given.
+
+Thresholding is done per component: values below mean + threshold * std (calculated over non-zero voxels/vertices) are set to zero. A threshold of 0 turns thresholding off.
+
+Components are zero indexed (the first component is 0).
 
 Usage
 -------
@@ -64,7 +74,8 @@ Usage
 .. code-block:: text
 
     nfact_stats statsmap [-h] [-l LIST_OF_SUBJECTS] [-o OUTDIR] [-O] [-d DIM] 
-    [-n NFACT_FOLDER] [-a ALGO] [-c COMPONENTS [COMPONENTS ...]] [-m MAP_NAME] [-G]
+    [-n NFACT_FOLDER] [-a ALGO] [-c COMPONENTS [COMPONENTS ...]] [-m MAP_NAME] 
+    [-t THRESHOLD] [-G] [-S]
 
 General options:
   -h, --help 
@@ -93,3 +104,7 @@ Statsmap options:
     Name to call the maps (i.e if merging components asscoiated with a network call it networkx)
   -G, --group-only 
     Only do group level stats map. Doesn't need a subject list
+  -t, --threshold 
+    Z score to threshold each component at before merging. Default is 2. 0 turns thresholding off
+  -S, --skip 
+    Skip creating variance maps and only create a statsmap

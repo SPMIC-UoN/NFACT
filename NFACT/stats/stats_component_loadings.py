@@ -1,9 +1,9 @@
 from NFACT.base.imagehandling import imaging_type, get_cifti_data
 from NFACT.base.utils import nprint, colours, error_and_exit
-from NFACT.base.matrix_handling import thresholding
+from NFACT.base.matrix_handling import threshold_columns
+from NFACT.base.filesystem import dim_files
 import numpy as np
 import os
-import glob
 
 
 class Component_loading:
@@ -91,9 +91,23 @@ class Component_loading:
         self.group_white = self.__threshold_values(group_white)
         self.group_grey = self.__threshold_values(group_grey)
 
-    def __threshold_values(self, array: np.ndarray):
+    def __threshold_values(self, array: np.ndarray) -> np.ndarray:
+        """
+        Method to threshold each component (column)
+        of a voxels/vertices by components array.
+
+        Parameters
+        ----------
+        array: np.ndarray
+            n by component number array
+
+        Returns
+        -------
+        np.ndarray: array
+            thresholded array
+        """
         if self.threshold > 0:
-            return thresholding(array, self.threshold)
+            return threshold_columns(array, self.threshold)
         return array
 
     def __process_grey(self, grey_paths: list) -> np.ndarray:
@@ -113,6 +127,9 @@ class Component_loading:
             Array of grey matter components
             n by component number
         """
+        # Sort so group and subject seeds (L/R surfaces, volumes)
+        # are stacked in the same order
+        grey_paths = sorted(grey_paths)
         if imaging_type(grey_paths[0]) == "cifti":
             return self.__cifti(grey_paths[0])
         loaders = {"nifti": self.__volume, "gifti": self.__gifti}
@@ -201,17 +218,10 @@ class Component_loading:
             by component type
         """
         basename = os.path.basename(subject_path)
+        directory = os.path.dirname(subject_path)
         return {
-            "grey_components": glob.glob(
-                os.path.join(
-                    os.path.dirname(subject_path), f"G_{basename}_dim{self.dim}*"
-                )
-            ),
-            "white_component": glob.glob(
-                os.path.join(
-                    os.path.dirname(subject_path), f"W_{basename}_dim{self.dim}*"
-                )
-            ),
+            "grey_components": dim_files(directory, f"G_{basename}", self.dim),
+            "white_component": dim_files(directory, f"W_{basename}", self.dim),
         }
 
     def __correlating(
@@ -244,9 +254,9 @@ class Component_loading:
 
         subj_mean = subject_data.mean(axis=0)
         subj_std = subject_data.std(axis=0)
-        cov = ((subject_data - subj_mean) * (group_data - group_mean)).sum(axis=0) / (
-            subject_data.shape[0] - 1
-        )
+        # Population covariance to match the population (ddof=0) std,
+        # so this is Pearson's r
+        cov = ((subject_data - subj_mean) * (group_data - group_mean)).mean(axis=0)
         return cov / (subj_std * group_std)
 
     def _subject_correlations(self, subject_path: str) -> dict[np.ndarray]:
