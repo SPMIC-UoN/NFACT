@@ -5,6 +5,7 @@ import importlib.metadata
 import re
 import functools
 import warnings
+from NFACT.base.cli_output import no_colour, record_error
 
 
 class Timer:
@@ -51,9 +52,11 @@ def colours():
     Returns
     -------
     dict: dictionary object
-        dictionary of color strings
+        dictionary of color strings. All
+        strings are empty when the NO_COLOR
+        environment variable is set.
     """
-    return {
+    codes = {
         "reset": "\033[0;0m",
         "red": "\033[1;31m",
         "pink": "\033[1;35m",
@@ -65,6 +68,9 @@ def colours():
         "lav": "\033[38;5;141m",
         "light_pink": "\033[38;5;217m",
     }
+    if no_colour():
+        return dict.fromkeys(codes, "")
+    return codes
 
 
 def error_and_exit(
@@ -92,6 +98,7 @@ def error_and_exit(
     if not bool_statement:
         if error_message:
             error_message = re.sub(r"\[Errno 2\]", "", error_message)
+            record_error(error_message)
             col = colours()
             message = col["red"] + error_message + col["reset"]
             if log_message:

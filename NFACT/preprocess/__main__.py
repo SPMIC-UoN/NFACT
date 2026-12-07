@@ -1,3 +1,4 @@
+from NFACT.base.cli_output import cli_entry, register_outdir
 from NFACT.preprocess.nfactpp import pre_processing
 from NFACT.preprocess.nfactpp_functions import seedref
 from NFACT.preprocess.nfactpp_args import nfact_pp_args
@@ -21,6 +22,7 @@ from NFACT.config.nfact_config_functions import create_subject_list
 import os
 
 
+@cli_entry("nfact_pp")
 def nfact_pp_main(arg: dict = None):
     """
     Main nfact_pp function.
@@ -90,6 +92,7 @@ def nfact_pp_main(arg: dict = None):
     )
 
     nfact_pp_directory = os.path.join(arg["outdir"], "nfact_pp")
+    register_outdir(nfact_pp_directory)
     if arg["overwrite"]:
         delete_folder(nfact_pp_directory)
     make_directory(nfact_pp_directory)

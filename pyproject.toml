@@ -52,6 +52,7 @@ nfact = "NFACT.pipeline.__main__:nfact_pipeline_main"
 nfact_Qc = "NFACT.qc.__main__:nfactQc_main"
 nfact_stats = "NFACT.stats.__main__:nfactstats_main"
 nfact_gui = "NFACT.gui.__main__:nfact_gui_main"
+nfact_inspect = "NFACT.inspector.__main__:nfact_inspect_main"
 
 [tool.setuptools.packages.find]
 include = ["NFACT*"]

@@ -1,3 +1,4 @@
+from NFACT.base.cli_output import cli_entry, register_outdir
 from NFACT.pipeline.nfact_pipeline_args import nfact_args
 from NFACT.pipeline.nfact_pipeline_functions import (
     pipeline_args_check,
@@ -21,6 +22,7 @@ from NFACT.qc.nfactQc_args import nfact_Qc_splash
 import os
 
 
+@cli_entry("nfact")
 def nfact_pipeline_main() -> None:
     """
     Main function for NFACT pipeline
@@ -72,6 +74,7 @@ def nfact_pipeline_main() -> None:
     roi_file(global_arguments)
     print(f"{col['plum']}NFACT directory:{col['reset']} {nfact_pp_args['outdir']}")
     make_directory(nfact_pp_args["outdir"], ignore_errors=True)
+    register_outdir(nfact_pp_args["outdir"])
 
     # Clean str instances of bool to actual bool type
     global_arguments = process_dictionary_arguments(global_arguments)

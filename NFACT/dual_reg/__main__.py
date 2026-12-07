@@ -1,3 +1,4 @@
+from NFACT.base.cli_output import cli_entry, register_outdir
 from NFACT.dual_reg.nfact_dr_args import nfactdr_args, nfact_dr_splash
 from NFACT.dual_reg.dual_regression.set_up_dual_regression import (
     run_on_cluster,
@@ -24,6 +25,7 @@ from NFACT.base.signithandler import Signit_handler
 import os
 
 
+@cli_entry("nfact_dr")
 def nfact_dr_main(args: dict = None) -> None:
     """
     Main function for NFACT DR.
@@ -69,6 +71,7 @@ def nfact_dr_main(args: dict = None) -> None:
 
     # Set up directory
     create_nfact_dr_folder_set_up(args["outdir"])
+    register_outdir(os.path.join(args["outdir"], "nfact_dr"))
 
     # Process seeds
     args["seeds"] = process_input_imgs(args["seeds"])

@@ -1,3 +1,4 @@
+from NFACT.base.cli_output import cli_entry, register_outdir
 from NFACT.qc.nfactQc_args import nfact_qc_args
 from NFACT.qc.nfactQc_functions import (
     nfactQc_dir,
@@ -14,6 +15,7 @@ from NFACT.base.signithandler import Signit_handler
 import os
 
 
+@cli_entry("nfact_Qc")
 def nfactQc_main(args: dict = None) -> None:
     """
     Main nfactQc function
@@ -45,6 +47,7 @@ def nfactQc_main(args: dict = None) -> None:
     args["algo"] = check_algo(args["algo"]).upper()
     args["dim"] = process_dim(args["dim"])
     nfactQc_directory = os.path.join(args["nfact_folder"], "nfactQc")
+    register_outdir(nfactQc_directory)
     images = get_images(args["nfact_folder"], args["dim"], args["algo"])
 
     try:
@@ -86,5 +89,5 @@ def nfactQc_main(args: dict = None) -> None:
 
 
 if __name__ == "__main__":
-    nfact_qc_args()
+    nfactQc_main()
     exit(0)

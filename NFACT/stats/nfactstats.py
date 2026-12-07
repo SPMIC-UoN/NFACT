@@ -104,7 +104,7 @@ def process_nfactstats_args(args: dict) -> dict:
         args_to_check.remove("list_of_subjects")
 
     check_arguments(args, args_to_check)
-    check_algo(args["algo"])
+    args["algo"] = check_algo(args["algo"]).upper()
     args["nfact_decomp_dir"] = args.pop("nfact_folder")
     args["stats_dir"] = os.path.join(args["outdir"], "nfact_stats")
     paths = get_paths(args)

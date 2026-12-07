@@ -1,3 +1,4 @@
+from NFACT.base.cli_output import cli_entry
 from NFACT.config.nfact_config_functions import (
     nfact_config_args,
     create_combined_algo_dict,
@@ -10,6 +11,7 @@ from NFACT.config.nfact_config_functions import (
 from NFACT.base.utils import error_and_exit
 
 
+@cli_entry("nfact_config", recursive=False)
 def nfact_config_main() -> None:
     """
     Main nfact config function.

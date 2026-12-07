@@ -4,14 +4,13 @@ import re
 from ast import literal_eval
 import numpy as np
 from glob import glob
-from NFACT.base.utils import error_and_exit, colours
+from NFACT.base.utils import error_and_exit
 from NFACT.base.setup import make_directory
 from NFACT.base.imagehandling import (
     get_volume_data,
     get_surface_data,
     get_cifti_data,
     create_surface_brain_masks,
-    add_nifti,
     create_dscalar,
 )
 
@@ -315,11 +314,11 @@ def create_hitmaps(
     }
 
     img = nb.load(img_to_load)
-    meta_data = (
-        img.affine
-        if img_type == "nifti"
-        else (img.darrays[0].meta if img_type == "gifti" else None)
-    )
+    meta_data = {
+        "nifti": lambda: img.affine,
+        "gifti": lambda: img.darrays[0].meta,
+        "cifti": lambda: cifti_volume_models(img),
+    }[img_type]()
     hitmap_loaders[img_type](img_data, filename, threshold, meta_data)
     threshold_filename = re.sub("nfactQc/", "nfactQc/threshold_", filename)
     hitmap_loaders[img_type](
@@ -327,65 +326,26 @@ def create_hitmaps(
     )
 
 
-def cifti_volume_utils(nfact_decomp_dir: str) -> dict:
+def cifti_volume_models(img: object) -> object:
     """
-    Function to create the utils needed
-    for saving cifti as a volume
+    Function to get the volume (subcortical)
+    part of a cifti's brain model axis.
 
     Parameters
     ----------
-    nfact_decomp_dir: str
-         directory path to nfact_decomp
-         directory
+    img: Cifti2Image
+        cifti image
 
     Returns
     -------
-    dict: dictionary object
-        dict with a list of seeds
-        and coords file
+    BrainModelAxis: brain model axis
+        of the volume structures only,
+        or None if the cifti has no volume
     """
-    logs_dir = os.path.join(nfact_decomp_dir, "logs")
-    coords_dir = os.path.join(nfact_decomp_dir, "group_averages")
-    try:
-        log_with_seeds = get_latest_log_file(logs_dir)
-        seeds = extract_seeds_from_log(log_with_seeds)
-        coords = np.loadtxt(
-            os.path.join(coords_dir, "coords_for_fdt_matrix2"), dtype=int
-        )
-    except Exception:
+    brain_models = img.header.get_axis(1)
+    if not brain_models.volume_mask.any():
         return None
-    return {"seeds": seeds, "coords": coords}
-
-
-def split_subcortical_data(
-    seeds: list, coords: np.ndarray, vol_hitmap: np.ndarray
-) -> np.ndarray:
-    """
-    Function to split subcortical data
-    by seed
-
-    Parameters
-    ----------
-    seeds: list
-        list of seeds
-    coords: np.ndarry
-        np array of coordinates
-    vol_hitmap: np.ndarray
-        hitmap of volume data
-
-    Returns
-    -------
-    subcortical_data: list
-        list of subcortical data
-    """
-    subcortical_data = []
-    for idx, _ in enumerate(seeds):
-        if idx < 2:
-            continue
-        voxels = coords[coords[:, 3] == idx][:, :3]
-        vals = [vol_hitmap[tuple(voxel)] for voxel in voxels]
-        subcortical_data.extend(vals)
-    return np.array(subcortical_data)
+    return brain_models[brain_models.volume_mask]
 
 
 def create_cifti_hitmap(
@@ -407,10 +367,10 @@ def create_cifti_hitmap(
      threshold: int
          value to threshold
          components at
-     meta_data: object
-         NOT USED in this function.
-         However argument must be
-         kept for earlier parts to work
+     meta_data: BrainModelAxis
+         volume part of the input cifti's
+         brain model axis (from cifti_volume_models),
+         or None if it has no volume
      normalize: bool
          to normalise the
          hitmap (default is false)
@@ -422,7 +382,6 @@ def create_cifti_hitmap(
     """
     import nibabel as nb
 
-    col = colours()
     left_hitmap = surface_hitcount_maps(img_data["L_surf"].T, normalize, threshold)
     right_hitmap = surface_hitcount_maps(img_data["R_surf"].T, normalize, threshold)
     combined_data = np.concatenate(
@@ -430,18 +389,13 @@ def create_cifti_hitmap(
     )[np.newaxis, :]
     bm = create_surface_brain_masks(left_hitmap > 0, right_hitmap > 0)
 
-    if "vol" in img_data.keys():
+    if "vol" in img_data.keys() and meta_data is not None:
         vol_hitmap = volume_hitcount_maps(
             img_data["vol"].get_fdata(), threshold, normalize
         )["hitcount"]
-
-        cifti_vol = cifti_volume_utils(os.path.dirname(os.path.dirname(filename)))
-        if not cifti_vol:
-            print(f"{col['red']}Unable to save volume part of cifti{col['reset']}")
-        bm = add_nifti(cifti_vol["seeds"], bm, cifti_vol["coords"])
-        subcortical_data = split_subcortical_data(
-            cifti_vol["seeds"], cifti_vol["coords"], vol_hitmap
-        )
+        # Keep the input's subcortical structures, voxels and grid
+        bm = bm + meta_data
+        subcortical_data = vol_hitmap[tuple(meta_data.voxel.T)]
         combined_data = np.concatenate(
             [combined_data, subcortical_data[np.newaxis, :]], axis=1
         )

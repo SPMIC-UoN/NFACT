@@ -122,16 +122,18 @@ def check_algo(algo: str) -> str:
     Returns
     -------
     algo: str
-       returns lower case
-       of str
+       lower case algorithm name. Input is
+       case insensitive and surrounding
+       whitespace is ignored.
     """
     implemented_decomp_methods = ["nmf", "ica"]
-    if algo.lower() not in implemented_decomp_methods:
+    normalised_algo = str(algo).strip().lower()
+    if normalised_algo not in implemented_decomp_methods:
         error_and_exit(
             False,
             f"{algo} is not implemented in NFACT. NFACT currently implements ICA and NMF (case insensitive). Please specify with --algo",
         )
-    return algo.lower()
+    return normalised_algo
 
 
 def previous_matrix(basename: str) -> list:

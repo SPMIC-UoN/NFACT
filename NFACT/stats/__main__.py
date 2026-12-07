@@ -1,3 +1,4 @@
+from NFACT.base.cli_output import cli_entry, register_outdir
 from NFACT.stats.stats_args import nfact_stats_args
 from NFACT.base.filesystem import make_directory
 from NFACT.base.signithandler import Signit_handler
@@ -8,6 +9,7 @@ from NFACT.stats.nfactstats import (
 )
 
 
+@cli_entry("nfact_stats")
 def nfactstats_main(args: dict = None) -> None:
     """
     Main function for nfact stats
@@ -35,6 +37,7 @@ def nfactstats_main(args: dict = None) -> None:
         num_subjects = 1
     nprint(f"{col['plum']}Number of subject:{col['reset']} {num_subjects}")
     nprint(f"{col['plum']}Stats Directory:{col['reset']} {args['stats_dir']}")
+    register_outdir(args["stats_dir"])
     make_directory(args["stats_dir"], args["overwrite"], ignore_errors=True)
     nprint("-" * 100)
     nfactstats = NFACTStats()
@@ -45,6 +48,5 @@ def nfactstats_main(args: dict = None) -> None:
 
 
 if __name__ == "__main__":
-    args = nfact_stats_args()
-    nfactstats_main(args)
+    nfactstats_main()
     exit(0)

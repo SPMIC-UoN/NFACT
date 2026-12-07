@@ -1,3 +1,4 @@
+from NFACT.base.cli_output import cli_entry, register_outdir
 import os
 from NFACT.base.logging import NFACT_logs
 from NFACT.base.utils import Timer, colours, nprint
@@ -39,6 +40,7 @@ from NFACT.base.matrix_handling import thresholding_components
 from NFACT.decomp.setup.arg_check import process_command_args
 
 
+@cli_entry("nfact_decomp")
 def nfact_decomp_main(args: dict = None) -> None:
     """
     Main nfact function
@@ -94,6 +96,7 @@ def nfact_decomp_main(args: dict = None) -> None:
     if args["overwrite"]:
         delete_folder(os.path.join(args["outdir"], "nfact_decomp"))
     create_folder_set_up(args["outdir"])
+    register_outdir(os.path.join(args["outdir"], "nfact_decomp"))
     print(f"{col['plum']}NFACT folder:{col['reset']} {args['outdir']}")
 
     # Get hyperparameters

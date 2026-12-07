@@ -48,6 +48,14 @@ create confirguation files.
    nfact_pipeline
    nfact_gui
 
+**and tools for scripting and AI agents**
+
+.. toctree::
+   :maxdepth: 1
+   :titlesonly:
+
+   nfact_inspect
+
 OHBM 2026 poster
 -----------------
 .. image:: _static/ohbm_2026.png

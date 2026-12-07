@@ -263,7 +263,15 @@ def test_check_subject_exist(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     "algo_input, expected_algo",
-    [("NMF", "nmf"), ("nmf", "nmf"), ("ICA", "ica"), ("ica", "ica")],
+    [
+        ("NMF", "nmf"),
+        ("nmf", "nmf"),
+        ("Nmf", "nmf"),
+        (" nMf ", "nmf"),
+        ("ICA", "ica"),
+        ("ica", "ica"),
+        ("Ica", "ica"),
+    ],
 )
 def test_check_algo_valid(algo_input: str, expected_algo: str) -> None:
     """
@@ -295,9 +303,10 @@ def test_check_algo_invalid() -> None:
     -------
     None
     """
-    with pytest.raises(SystemExit) as exit_info:
-        check_algo("PCA")
-    assert exit_info.value.code == 1
+    for bad_algo in ("PCA", "", None):
+        with pytest.raises(SystemExit) as exit_info:
+            check_algo(bad_algo)
+        assert exit_info.value.code == 1
 
 
 def test_previous_matrix(tmp_path: Path) -> None:

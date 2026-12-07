@@ -36,6 +36,7 @@ ENTRY_POINT_MODULES = (
     "NFACT.stats.__main__",
     "NFACT.config.__main__",
     "NFACT.gui.__main__",
+    "NFACT.inspector.__main__",
 )
 
 
