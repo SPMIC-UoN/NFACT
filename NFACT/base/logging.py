@@ -83,4 +83,7 @@ class NFACT_logs:
         logging.info(message)
 
     def clear_logging(self):
-        logging.getLogger().handlers.clear()
+        root_logger = logging.getLogger()
+        for handler in list(root_logger.handlers):
+            handler.close()
+        root_logger.handlers.clear()

@@ -5,7 +5,7 @@ from matplotlib.patches import Polygon, Circle, Rectangle
 from matplotlib import patheffects
 from matplotlib.lines import Line2D
 import seaborn as sns
-from scipy.spatial import ConvexHull, distance_matrix, KDTree, distance
+from scipy.spatial import ConvexHull, KDTree, distance
 from scipy.interpolate import splprep, splev
 from scipy.optimize import minimize
 from sklearn.decomposition import PCA
@@ -94,7 +94,7 @@ class NMFgraph:
         self.percentiles = [25, 50, 75, 90]
         self.thresholds = np.percentile(self.internal_average, self.percentiles)
         self.centroids = self.proj[self.centroid_indices]
-        self.dist_mat = distance_matrix(self.centroids, self.centroids)
+        self.dist_mat = distance.cdist(self.centroids, self.centroids, "euclidean")
 
         self.cmap = plt.get_cmap(col)  # or "inferno", "plasma", "magma"
         self.norm = mcolors.Normalize(
