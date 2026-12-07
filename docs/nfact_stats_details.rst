@@ -112,11 +112,13 @@ Statsmap options:
 Interp
 ======
 
-This defines each group level grey matter component by how much it overlaps with the networks/regions of an atlas.
+This defines each group level component by how much it overlaps with the networks/regions/tracts of an atlas. 
+Grey matter components are defined with a grey matter atlas (``--atlas``) and white matter components with a white matter atlas (``--wm_atlas``). 
+Either or both can be given.
 Each component is thresholded (mean + threshold * std, calculated over the seed), binarised and compared to every atlas label with the Dice coefficient. 
 
 The atlas can be a dlabel/dscalar cifti, left and right label.gii files and/or a nifti volume of integer labels (0 is unlabelled). 
-Label names are taken from the atlas (dlabel/label.gii label tables) or from a csv given with ``--labels`` (first column label value, second column name).
+Label names are taken from the atlas (dlabel/label.gii label tables) or from ``--labels``: a csv (first column label value, second column name) or an FSL atlas xml.
 
 The atlas is resampled into component space:
 
@@ -131,7 +133,22 @@ Only the parts both have are scored, i.e a surface atlas with surface and volume
 If the atlas covers none of the components interp exits with an error. 
 The hemisphere of gifti files is taken from their AnatomicalStructurePrimary metadata, or from the file name (left/right, L/R or FreeSurfer lh/rh).
 
-Output is ``<name>_<algo>_dim<dim>_definitions.csv`` in the nfact_stats folder, with one row per component: the best matching network, its Dice score and the Dice score with every network.
+White matter
+------------
+
+The white matter atlas must be a nifti in the same space as the white matter components (i.e MNI152). It is resampled onto the component voxel grid. It can be:
+
+- a 3D image of integer labels (i.e ``$FSLDIR/data/atlases/JHU/JHU-ICBM-labels-2mm.nii.gz``), resampled with nearest neighbour.
+- a 4D probabilistic atlas with one volume per tract (i.e XTRACT or ``JHU-ICBM-tracts-prob-1mm.nii.gz``). Each tract is resampled with linear interpolation and binarised at ``--wm_prob_threshold`` percent (default 25). Atlases stored as 0 to 1 are treated as proportions. Tracts can overlap.
+
+Names come from ``--wm_labels``: a csv (label value, or volume number from 0 for a 4D atlas, then name) or an FSL atlas xml (i.e ``$FSLDIR/data/atlases/XTRACT.xml``). 
+Without names the networks are named by label value (or ``volume_<n>``).
+Only voxels in the tract space (non-zero in any component) are used.
+
+Output
+------
+
+``G_<name>_<algo>_dim<dim>_definitions.csv`` (grey matter) and ``W_<wm_name>_<algo>_dim<dim>_definitions.csv`` (white matter) in the nfact_stats folder, with one row per component: the best matching network, its Dice score and the Dice score with every network.
 
 Usage
 -------
@@ -139,8 +156,9 @@ Usage
 .. code-block:: text
 
     nfact_stats interp [-h] [-O] [-o OUTDIR] [-d DIM] [-n NFACT_FOLDER] [-a ALGO] 
-    -A ATLAS [ATLAS ...] [-L LABELS] [--atlas_surfaces LEFT RIGHT] 
-    [--component_surfaces LEFT RIGHT] [-t THRESHOLD] [-m NAME]
+    [-A ATLAS [ATLAS ...]] [-L LABELS] [--atlas_surfaces LEFT RIGHT] 
+    [--component_surfaces LEFT RIGHT] [-t THRESHOLD] [-m NAME] 
+    [-W WM_ATLAS] [--wm_labels WM_LABELS] [--wm_prob_threshold WM_PROB_THRESHOLD] [--wm_name WM_NAME]
 
 General options:
   -h, --help 
@@ -158,19 +176,29 @@ Decomp options:
   -a, --algo 
     Which decomposition algorithm. Options are: NMF (default), or ICA. This is case insensitive
 
-Atlas options:
+Grey matter atlas options:
   -A, --atlas 
     Atlas file(s). A dlabel/dscalar cifti, L and R label.gii files and/or a nifti volume
   -L, --labels 
-    csv of label names (label value, name). Overrides names stored in the atlas. Required to name a nifti atlas
+    csv of label names (label value, name) or an FSL atlas xml. Overrides names stored in the atlas. Required to name a nifti atlas
   --atlas_surfaces 
     Left and right surfaces at the atlas resolution
   --component_surfaces 
     Left and right surfaces at the component resolution, in the same space as --atlas_surfaces
   -t, --threshold 
-    Z score to threshold each component at before binarising. Default is 2. 0 is no thresholding
+    Z score to threshold each grey and white matter component at before binarising. Default is 2. 0 is no thresholding
   -m, --name 
-    Name of the atlas used to name the output. Default is atlas
+    Name of the grey matter atlas used to name the output. Default is atlas
+
+White matter atlas options:
+  -W, --wm_atlas 
+    White matter atlas nifti: 3D integer labels or 4D probabilistic (one volume per tract)
+  --wm_labels 
+    csv (label value or volume number, name) or an FSL atlas xml of white matter label names
+  --wm_prob_threshold 
+    Percentage to threshold each tract of a 4D probabilistic atlas at. Default is 25
+  --wm_name 
+    Name of the white matter atlas used to name the output. Default is wm_atlas
 
 Example
 -------
@@ -183,3 +211,12 @@ Example
         --atlas_surfaces S1200.L.inflated_MSMAll.32k_fs_LR.surf.gii S1200.R.inflated_MSMAll.32k_fs_LR.surf.gii \
         --component_surfaces L_inflated_10k.surf.gii R_inflated_10k.surf.gii \
         -m cole
+
+White matter only, with FSL's XTRACT probabilistic tract atlas:
+
+.. code-block:: text
+
+    nfact_stats interp -n /path/to/nfact_decomp -d 75 -o /path/to/output \
+        -W $FSLDIR/data/atlases/XTRACT/xtract-tract-atlases-prob-1mm.nii.gz \
+        --wm_labels $FSLDIR/data/atlases/XTRACT.xml \
+        --wm_name xtract

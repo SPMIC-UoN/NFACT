@@ -413,7 +413,7 @@ def test_interp_main(tmp_path: Path, formats: str) -> None:
             **_surfaces(tmp_path),
         }
     )
-    definitions = pd.read_csv(stats_dir / "test_NMF_dim3_definitions.csv")
+    definitions = pd.read_csv(stats_dir / "G_test_NMF_dim3_definitions.csv")
     assert list(definitions.columns) == ["component", "network", "dice", "NetA", "NetB"]
     assert list(definitions["network"]) == ["NetA", "NetB", "NetA"]
     assert definitions.loc[0, "NetA"] == pytest.approx(1.0)
@@ -625,7 +625,7 @@ def test_interp_surface_or_volume_only(tmp_path: Path, case: str) -> None:
             **_surfaces(tmp_path),
         }
     )
-    definitions = pd.read_csv(tmp_path / "test_NMF_dim3_definitions.csv")
+    definitions = pd.read_csv(tmp_path / "G_test_NMF_dim3_definitions.csv")
     assert list(definitions.columns) == ["component", "network", "dice", "NetA", "NetB"]
     assert definitions.loc[0, "network"] == "NetA"
     assert definitions.loc[0, "NetA"] == pytest.approx(1.0)
@@ -669,3 +669,226 @@ def test_interp_exits_when_atlas_covers_nothing(tmp_path: Path) -> None:
                 "labels": gifti_atlas["labels"],
             }
         )
+
+
+# White matter: components on a 4 x 4 x 4 grid with a flipped x axis
+# (as NFACT tract space), atlases on a 2x finer grid in the same space.
+WM_AFFINE = np.array([[-2.0, 0, 0, 6], [0, 2.0, 0, 0], [0, 0, 2.0, 0], [0, 0, 0, 1]])
+ATLAS_AFFINE = np.array(
+    [[-1.0, 0, 0, 6.5], [0, 1.0, 0, -0.5], [0, 0, 1.0, -0.5], [0, 0, 0, 1]]
+)
+
+
+def _write_wm_components(directory: Path) -> str:
+    """
+    Function to write white matter components: comp 0 is the
+    first two x slices (tract A), comp 1 the last two (tract B)
+    and comp 2 a single slice of tract A. One corner voxel is
+    outside the tract space (zero in every component).
+
+    Parameters
+    ----------
+    directory: Path
+        directory to write to
+
+    Returns
+    -------
+    str: string
+        path to W components
+    """
+    comps = np.zeros(VOL_SHAPE + (N_COMPS,))
+    comps[:2, ..., 0] = 1.0
+    comps[2:, ..., 1] = 1.0
+    comps[0, ..., 2] = 1.0
+    comps[3, 3, 3, :] = 0.0
+    path = directory / "W_NMF_dim3.nii.gz"
+    nb.save(nb.Nifti1Image(comps, WM_AFFINE), str(path))
+    return str(path)
+
+
+def _fine_tract_masks() -> tuple:
+    """
+    Function to make tract A (first half of x) and
+    tract B (second half of x) on the 8 x 8 x 8 atlas grid
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    tuple: tuple
+        boolean arrays for tract A and tract B
+    """
+    tract_a = np.zeros((8, 8, 8), dtype=bool)
+    tract_a[:4] = True
+    return tract_a, ~tract_a
+
+
+def _write_fsl_xml(path: Path, atlas_type: str, labels: dict) -> str:
+    """
+    Function to write an FSL atlas xml
+
+    Parameters
+    ----------
+    path: Path
+        file to write
+    atlas_type: str
+        Label or Probabilistic
+    labels: dict
+        index to name
+
+    Returns
+    -------
+    str: string
+        path to xml
+    """
+    rows = "\n".join(
+        f'<label index="{idx}" x="0" y="0" z="0">{name}</label>'
+        for idx, name in labels.items()
+    )
+    path.write_text(
+        '<?xml version="1.0" encoding="ISO-8859-1"?>\n<atlas version="1.0">\n'
+        f"<header><name>test</name><type>{atlas_type}</type></header>\n"
+        f"<data>\n{rows}\n</data>\n</atlas>\n"
+    )
+    return str(path)
+
+
+def test_read_fsl_atlas_xml(tmp_path: Path) -> None:
+    """
+    Function to test reading label names from an FSL atlas xml.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    from NFACT.stats.interp import read_label_file
+
+    xml = _write_fsl_xml(
+        tmp_path / "atlas.xml", "Label", {0: "Unclassified", 1: " Tract A "}
+    )
+    assert read_label_file(xml) == {0: "Unclassified", 1: "Tract A"}
+
+
+@pytest.mark.parametrize("atlas_kind", ["label", "prob_percent", "prob_proportion"])
+def test_interp_white_matter(tmp_path: Path, atlas_kind: str) -> None:
+    """
+    Function to test white matter definitions with a label atlas and
+    probabilistic atlases (percent and 0-1 proportion), resampled from a
+    finer grid onto the components' flipped-x grid.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    atlas_kind: str
+        label, prob_percent or prob_proportion
+
+    Returns
+    -------
+    None
+    """
+    tract_a, tract_b = _fine_tract_masks()
+    if atlas_kind == "label":
+        data = np.where(tract_a, 1, 2).astype(np.int32)
+        xml = _write_fsl_xml(
+            tmp_path / "wm.xml",
+            "Label",
+            {0: "Unclassified", 1: "Tract A", 2: "Tract B"},
+        )
+    else:
+        # Tract B also overlaps half of tract A at 20%, below the 25% threshold
+        prob = np.stack([tract_a * 90.0, tract_b * 90.0], axis=-1)
+        prob[:2, ..., 1] = 20.0
+        if atlas_kind == "prob_proportion":
+            prob = prob / 100.0
+        data = prob.astype(np.float32)
+        xml = _write_fsl_xml(
+            tmp_path / "wm.xml", "Probabilistic", {0: "Tract A", 1: "Tract B"}
+        )
+    atlas_path = tmp_path / "wm_atlas.nii.gz"
+    nb.save(nb.Nifti1Image(data, ATLAS_AFFINE), str(atlas_path))
+
+    interp_main(
+        {
+            "group_white": _write_wm_components(tmp_path),
+            "stats_dir": str(tmp_path),
+            "algo": "nmf",
+            "dim": "3",
+            "threshold": 0,
+            "wm_atlas": str(atlas_path),
+            "wm_labels": xml,
+            "wm_prob_threshold": 25,
+            "wm_name": "tracts",
+        }
+    )
+    definitions = pd.read_csv(tmp_path / "W_tracts_NMF_dim3_definitions.csv")
+    assert list(definitions.columns) == [
+        "component",
+        "network",
+        "dice",
+        "Tract A",
+        "Tract B",
+    ]
+    assert list(definitions["network"]) == ["Tract A", "Tract B", "Tract A"]
+    assert definitions.loc[0, "Tract A"] == pytest.approx(1.0)
+    # comp 1 is tract B minus the corner voxel outside the tract space,
+    # which is ignored, so it still matches tract B exactly
+    assert definitions.loc[1, "Tract B"] == pytest.approx(1.0)
+    # comp 2 is one of the two x slices of tract A (16 of 32 voxels)
+    assert definitions.loc[2, "Tract A"] == pytest.approx(2 * 16 / (16 + 32))
+    assert definitions.loc[0, "Tract B"] == 0.0
+    assert not (tmp_path / "G_atlas_NMF_dim3_definitions.csv").exists()
+
+
+def test_interp_grey_and_white_matter_together(tmp_path: Path) -> None:
+    """
+    Function to test interp writes both G_ and W_ definitions
+    when given grey and white matter atlases, and exits with neither.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    comp_dir = tmp_path / "components"
+    comp_dir.mkdir()
+    tract_a, _ = _fine_tract_masks()
+    wm_atlas = tmp_path / "wm_atlas.nii.gz"
+    nb.save(
+        nb.Nifti1Image(np.where(tract_a, 1, 2).astype(np.int32), ATLAS_AFFINE),
+        str(wm_atlas),
+    )
+    gifti_atlas = _write_gifti_nifti_atlas(tmp_path)
+    args = {
+        "group_grey": _write_gifti_nifti_components(comp_dir),
+        "group_white": _write_wm_components(tmp_path),
+        "stats_dir": str(tmp_path),
+        "algo": "NMF",
+        "dim": "3",
+        "threshold": 0,
+        "name": "cole",
+        **gifti_atlas,
+        **_surfaces(tmp_path),
+        "wm_atlas": str(wm_atlas),
+        "wm_name": "jhu",
+    }
+    interp_main(args)
+    grey = pd.read_csv(tmp_path / "G_cole_NMF_dim3_definitions.csv")
+    white = pd.read_csv(tmp_path / "W_jhu_NMF_dim3_definitions.csv")
+    assert list(grey["network"]) == ["NetA", "NetB", "NetA"]
+    # no names given, so white matter networks are named by label value
+    assert list(white["network"].astype(str)) == ["1", "2", "1"]
+
+    with pytest.raises(SystemExit):
+        interp_main({**args, "atlas": None, "wm_atlas": None})

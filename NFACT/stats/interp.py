@@ -204,7 +204,7 @@ def load_atlas(atlas_paths: list, labels_csv: str = None) -> dict:
                 data = data[..., 0]
             atlas["vol"] = nib.Nifti1Image(np.rint(data).astype(np.int32), vol.affine)
     if labels_csv:
-        atlas["names"] = read_labels_csv(labels_csv)
+        atlas["names"] = read_label_file(labels_csv)
     return atlas
 
 
@@ -459,19 +459,88 @@ def atlas_in_component_space(parts: list, atlas: dict, surfaces: dict) -> np.nda
     return np.concatenate(labels)
 
 
+def network_masks_from_labels(labels: np.ndarray, names: dict) -> dict:
+    """
+    Function to turn an array of integer
+    labels into one boolean mask per network
+
+    Parameters
+    ----------
+    labels: np.ndarray
+        label for each element
+    names: dict
+        dict of label value to name. Label 0
+        is treated as unlabelled. If empty
+        every non-zero label is used and named
+        by its value
+
+    Returns
+    -------
+    dict: dictionary
+        network name to boolean mask
+    """
+    values = sorted(names) if names else sorted(np.unique(labels))
+    return {
+        names.get(value, str(value)): labels == value for value in values if value != 0
+    }
+
+
+def dice_definitions(
+    components: np.ndarray, network_masks: dict, threshold: float
+) -> object:
+    """
+    Function to calculate the dice score
+    of every component with every network.
+
+    Only elements in the seed (non-zero in any
+    component) are used, so image background and
+    medial wall do not count towards the networks.
+    Components are thresholded at
+    mean + threshold * std then binarised.
+
+    Parameters
+    ----------
+    components: np.ndarray
+        n by components array
+    network_masks: dict
+        network name to boolean mask of
+        the n elements. Masks can overlap
+    threshold: float
+        z score threshold. 0 is no thresholding
+
+    Returns
+    -------
+    pd.DataFrame: DataFrame
+        component by network dice scores with the
+        best matching network and its dice score
+    """
+    import pandas as pd
+
+    seed = np.any(components != 0, axis=1)
+    thresholded = threshold_columns(components[seed], threshold) > 0
+    dice = pd.DataFrame(
+        {
+            name: [
+                calculate_dice(thresholded[:, comp], mask[seed])
+                for comp in range(thresholded.shape[1])
+            ]
+            for name, mask in network_masks.items()
+        }
+    )
+    best = dice.idxmax(axis=1).where(dice.max(axis=1) > 0, "")
+    dice.insert(0, "dice", dice.max(axis=1))
+    dice.insert(0, "network", best)
+    dice.insert(0, "component", range(thresholded.shape[1]))
+    return dice
+
+
 def define_components(
     components: np.ndarray, labels: np.ndarray, names: dict, threshold: float
 ) -> object:
     """
     Function to calculate the dice score
-    of every component with every atlas
-    network/region.
-
-    Only elements in the seed (non-zero in any
-    component) are used, so image background and
-    medial wall do not count towards the atlas
-    networks. Components are thresholded at
-    mean + threshold * std then binarised.
+    of every component with every network
+    of a label atlas.
 
     Parameters
     ----------
@@ -491,33 +560,144 @@ def define_components(
         component by network dice scores with the
         best matching network and its dice score
     """
-    import pandas as pd
-
-    seed = np.any(components != 0, axis=1)
-    thresholded = threshold_columns(components[seed], threshold) > 0
-    seed_labels = labels[seed]
-    values = sorted(names) if names else sorted(np.unique(seed_labels))
-    networks = {value: names.get(value, str(value)) for value in values if value != 0}
-    dice = pd.DataFrame(
-        {
-            name: [
-                calculate_dice(thresholded[:, comp], seed_labels == value)
-                for comp in range(thresholded.shape[1])
-            ]
-            for value, name in networks.items()
-        }
+    return dice_definitions(
+        components, network_masks_from_labels(labels, names), threshold
     )
-    best = dice.idxmax(axis=1).where(dice.max(axis=1) > 0, "")
-    dice.insert(0, "dice", dice.max(axis=1))
-    dice.insert(0, "network", best)
-    dice.insert(0, "component", range(thresholded.shape[1]))
-    return dice
 
 
-def interp_main(args: dict) -> None:
+def read_fsl_atlas_xml(path: str) -> dict:
     """
-    Main interp function.
-    Defines components by an atlas
+    Function to read label names from an
+    FSL atlas xml (i.e $FSLDIR/data/atlases/JHU-labels.xml).
+    For label atlases the index is the voxel value,
+    for probabilistic atlases it is the volume (0 based).
+
+    Parameters
+    ----------
+    path: str
+        path to xml
+
+    Returns
+    -------
+    dict: dictionary
+        dict of index to name
+    """
+    import xml.etree.ElementTree as ET
+
+    labels = ET.parse(path).getroot().findall("./data/label")
+    error_and_exit(labels, f"No labels found in {path}")
+    return {int(label.attrib["index"]): label.text.strip() for label in labels}
+
+
+def read_label_file(path: str) -> dict:
+    """
+    Function to read label names from
+    a csv or an FSL atlas xml
+
+    Parameters
+    ----------
+    path: str
+        path to csv or xml
+
+    Returns
+    -------
+    dict: dictionary
+        dict of label value (or volume) to name
+    """
+    if path.lower().endswith(".xml"):
+        return read_fsl_atlas_xml(path)
+    return read_labels_csv(path)
+
+
+def wm_atlas_masks(
+    atlas_path: str, names: dict, target_vol: object, prob_threshold: float
+) -> dict:
+    """
+    Function to get white matter atlas
+    network masks on the component voxel grid.
+
+    A 3D atlas is treated as integer labels and
+    resampled with nearest neighbour. A 4D atlas is
+    treated as probabilistic (one volume per tract,
+    i.e XTRACT or JHU tracts): each volume is resampled
+    with linear interpolation then thresholded at
+    prob_threshold percent. Atlases with values
+    from 0 to 1 are treated as proportions.
+
+    Parameters
+    ----------
+    atlas_path: str
+        path to atlas nifti
+    names: dict
+        label value (3D) or volume index (4D) to name.
+        Can be empty
+    target_vol: nib.Nifti1Image
+        volume whose grid to resample to
+    prob_threshold: float
+        percentage to threshold probabilistic atlases at
+
+    Returns
+    -------
+    dict: dictionary
+        network name to flat boolean mask
+    """
+    import nibabel as nib
+    from nibabel.processing import resample_from_to
+
+    img = nib.load(atlas_path)
+    if len(img.shape) == 3 or img.shape[3] == 1:
+        data = np.asarray(img.dataobj).reshape(img.shape[:3])
+        labels = resample_volume_labels(
+            nib.Nifti1Image(np.rint(data).astype(np.int32), img.affine), target_vol
+        )
+        return network_masks_from_labels(labels.reshape(-1), names)
+
+    target = (target_vol.shape[:3], target_vol.affine)
+    volumes = [np.asarray(img.dataobj[..., idx]) for idx in range(img.shape[3])]
+    scale = 100.0 if max(vol.max() for vol in volumes) <= 1 else 1.0
+    masks = {}
+    for idx, vol in enumerate(volumes):
+        resampled = resample_from_to(
+            nib.Nifti1Image(vol.astype(np.float32), img.affine), target, order=1
+        ).get_fdata()
+        masks[names.get(idx, f"volume_{idx}")] = (
+            resampled * scale >= prob_threshold
+        ).reshape(-1)
+    return masks
+
+
+def save_definitions(definitions: object, args: dict, prefix: str, name: str) -> None:
+    """
+    Function to save definitions as a csv
+
+    Parameters
+    ----------
+    definitions: pd.DataFrame
+        definitions to save
+    args: dict
+        cmdline arguments (stats_dir, algo, dim)
+    prefix: str
+        G or W
+    name: str
+        name of the atlas
+
+    Returns
+    -------
+    None
+    """
+    col = colours()
+    out_file = os.path.join(
+        args["stats_dir"],
+        f"{prefix}_{name}_{args['algo'].upper()}_dim{args['dim']}_definitions.csv",
+    )
+    definitions.to_csv(out_file, index=False)
+    nprint(f"{col['pink']}Saved:{col['reset']} {out_file}")
+
+
+def grey_matter_definitions(args: dict) -> None:
+    """
+    Function to define the grey matter
+    components by a grey matter atlas
 
     Parameters
     ----------
@@ -530,7 +710,6 @@ def interp_main(args: dict) -> None:
     None
     """
     col = colours()
-    error_and_exit(args.get("atlas"), "Please provide an atlas (--atlas)")
     error_and_exit(args["group_grey"], "Unable to find group grey matter components")
     surfaces = {}
     for key in ("atlas_surfaces", "component_surfaces"):
@@ -538,21 +717,79 @@ def interp_main(args: dict) -> None:
             surfaces[f"{key.split('_')[0]}_L"] = args[key][0]
             surfaces[f"{key.split('_')[0]}_R"] = args[key][1]
 
-    nprint(f"{col['pink']}Loading:{col['reset']} Atlas")
+    nprint(f"{col['pink']}Loading:{col['reset']} Grey matter atlas")
     atlas = load_atlas(args["atlas"], args.get("labels"))
     nprint(f"{col['pink']}Loading:{col['reset']} Group grey matter components")
     parts = parts_covered_by_atlas(component_space(args["group_grey"]), atlas)
     components = np.concatenate([part["data"] for part in parts], axis=0)
     labels = atlas_in_component_space(parts, atlas, surfaces)
 
-    nprint(f"{col['pink']}Calculating:{col['reset']} Dice scores")
+    nprint(f"{col['pink']}Calculating:{col['reset']} Grey matter Dice scores")
     definitions = define_components(
         components, labels, atlas["names"], args["threshold"]
     )
-    name = args.get("name") or "atlas"
-    out_file = os.path.join(
-        args["stats_dir"],
-        f"{name}_{args['algo'].upper()}_dim{args['dim']}_definitions.csv",
+    save_definitions(definitions, args, "G", args.get("name") or "atlas")
+
+
+def white_matter_definitions(args: dict) -> None:
+    """
+    Function to define the white matter
+    components by a white matter atlas
+
+    Parameters
+    ----------
+    args: dict
+        cmdline dictionary
+        arguments
+
+    Returns
+    -------
+    None
+    """
+    import nibabel as nib
+
+    col = colours()
+    error_and_exit(
+        args.get("group_white") and os.path.exists(args["group_white"]),
+        "Unable to find group white matter components",
     )
-    definitions.to_csv(out_file, index=False)
-    nprint(f"{col['pink']}Saved:{col['reset']} {out_file}")
+    nprint(f"{col['pink']}Loading:{col['reset']} Group white matter components")
+    white = nib.load(args["group_white"])
+    data = white.get_fdata()
+    components = data.reshape(-1, data.shape[-1])
+
+    nprint(f"{col['pink']}Loading:{col['reset']} White matter atlas")
+    names = read_label_file(args["wm_labels"]) if args.get("wm_labels") else {}
+    masks = wm_atlas_masks(
+        args["wm_atlas"], names, white, args.get("wm_prob_threshold", 25)
+    )
+
+    nprint(f"{col['pink']}Calculating:{col['reset']} White matter Dice scores")
+    definitions = dice_definitions(components, masks, args["threshold"])
+    save_definitions(definitions, args, "W", args.get("wm_name") or "wm_atlas")
+
+
+def interp_main(args: dict) -> None:
+    """
+    Main interp function. Defines grey matter
+    components by a grey matter atlas and/or
+    white matter components by a white matter atlas
+
+    Parameters
+    ----------
+    args: dict
+        cmdline dictionary
+        arguments
+
+    Returns
+    -------
+    None
+    """
+    error_and_exit(
+        args.get("atlas") or args.get("wm_atlas"),
+        "Please provide a grey matter (--atlas) and/or white matter (--wm_atlas) atlas",
+    )
+    if args.get("atlas"):
+        grey_matter_definitions(args)
+    if args.get("wm_atlas"):
+        white_matter_definitions(args)
