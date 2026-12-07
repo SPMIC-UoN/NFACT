@@ -49,7 +49,8 @@ def make_directory(
     try:
         if os.path.exists(path) and overwrite:
             shutil.rmtree(path, ignore_errors=True)
-        os.mkdir(path)
+        # makedirs so missing parent directories (i.e a new outdir) are created
+        os.makedirs(path)
     except Exception as e:
         if ignore_errors:
             return None
