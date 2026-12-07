@@ -482,6 +482,8 @@ def test_interp_cli_args(tmp_path: Path) -> None:
                 "3",
                 "-o",
                 str(tmp_path),
+                "-a",
+                "nmf",
                 "-A",
                 "atlas.dlabel.nii",
                 "--atlas_surfaces",
@@ -494,7 +496,10 @@ def test_interp_cli_args(tmp_path: Path) -> None:
     assert args["atlas_surfaces"] == ["L.surf.gii", "R.surf.gii"]
     assert args["threshold"] == 2
     processed = process_nfactstats_args(args)
+    # a lower case --algo must still find the upper case NFACT file names
+    assert processed["algo"] == "NMF"
     assert processed["group_grey"] == [str(comp_dir / "G_NMF_dim3.dscalar.nii")]
+    assert processed["group_white"] == str(comp_dir / "W_NMF_dim3.nii.gz")
 
 
 def _write_volume_dlabel_atlas(directory: Path) -> list:

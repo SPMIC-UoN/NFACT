@@ -1,5 +1,17 @@
 # ChangeLog
 
+## 07/12/2026
+
+### Bug fixes
+- nfact_stats accepts a lower case --algo (e.g. nmf). Before, it looked for G_nmf_* files that do not exist
+- `python -m NFACT.qc` now runs QC instead of only parsing the arguments
+
+### New Features
+- nfact_inspect: describe NFACT outputs (stages, algorithms, dims, formats, subjects, arguments) from headers only, with --json
+- --json on every command prints a JSON run summary on stdout (status, error, output files, duration)
+- NO_COLOR environment variable and --no-color flag turn off coloured output
+- AGENTS.md: guidance for AI agents running or developing NFACT
+
 ## 02/03/2026
 
 ### Bug fixes

@@ -179,8 +179,11 @@ class NMFsso:
         import io
         import contextlib
 
-        # ANSI: move cursor up 2 lines then erase from there to end of screen
-        _UP2_CLEAR = "\033[2A\033[J"
+        from NFACT.base.cli_output import no_colour
+
+        # ANSI: move cursor up 2 lines then erase from there to end of screen.
+        # Plain output (NO_COLOR) keeps every line instead.
+        _UP2_CLEAR = "" if no_colour() else "\033[2A\033[J"
 
         nmf_sso_results = self._results()
         for iterat in range(self.num_int):

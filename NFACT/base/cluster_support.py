@@ -266,6 +266,11 @@ class Queue_Monitoring:
         Method to run spinner bar
         while monitoring the queue.
         """
+        from NFACT.base.cli_output import no_colour
+
+        if no_colour():
+            # Plain output: no cursor-moving animation
+            return None
         hash_line = ""
         max_hashes = 50
         adding_hash = True
