@@ -39,6 +39,15 @@ class NFACTStats:
 
         statsmap_main(kwargs)
 
+    def interp(self, **kwargs):
+        """
+        entry method into defining
+        components by an atlas
+        """
+        from NFACT.stats.interp import interp_main
+
+        interp_main(kwargs)
+
     def nfactstats_module(self, command: str, args: dict):
         """
         Method to determine which nfact stats module to be ran
@@ -91,9 +100,8 @@ def process_nfactstats_args(args: dict) -> dict:
         processed cmdline args
     """
     args_to_check = ["list_of_subjects", "nfact_folder", "outdir"]
-    if "group-only" in args:
-        if args["group-only"]:
-            args_to_check.remove("list_of_subjects")
+    if args.get("group-only") or args.get("command") == "interp":
+        args_to_check.remove("list_of_subjects")
 
     check_arguments(args, args_to_check)
     check_algo(args["algo"])

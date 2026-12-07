@@ -31,7 +31,12 @@ def imaging_type(path: str) -> str:
         str of nifit or gifti
     """
     file_extensions = get_imaging_details_from_path(path)["file_extensions"]
-    mapping_type = {".dscalar": "cifti", ".nii": "nifti", ".gii": "gifti"}
+    mapping_type = {
+        ".dscalar": "cifti",
+        ".dlabel": "cifti",
+        ".nii": "nifti",
+        ".gii": "gifti",
+    }
     img_type = next(
         (mapping_type[ext] for ext in file_extensions if ext in mapping_type), None
     )
@@ -644,9 +649,10 @@ def surf_data_from_cifti(data: np.ndarray, axis: object, surf_name: str) -> np.n
         if name == surf_name:
             data = data.T[data_indices]
             vtx_indices = model.vertex
-            surf_data = np.zeros(
-                (vtx_indices.max() + 1,) + data.shape[1:], dtype=data.dtype
-            )
+            # Size from the surface, not the highest vertex present,
+            # so a medial wall at the end of the surface is kept
+            n_vertices = model.nvertices.get(name, vtx_indices.max() + 1)
+            surf_data = np.zeros((n_vertices,) + data.shape[1:], dtype=data.dtype)
             surf_data[vtx_indices] = data
             return surf_data
 
