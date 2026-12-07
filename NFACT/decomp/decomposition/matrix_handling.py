@@ -194,6 +194,7 @@ def matrix_migp(
         matrix that has been reduced.
     """
     from tqdm import tqdm
+    from scipy.linalg import eigh
     from scipy.sparse.linalg import eigsh
 
     random_idx = np.random.permutation(fdt_matrix.shape[1])
@@ -213,9 +214,14 @@ def matrix_migp(
             intermediary_matrix = demean(pca_matrix)
 
         k_to_compute = min(d_pca, n_dim)
-        _, k_eignvectors = eigsh(
-            intermediary_matrix @ intermediary_matrix.T, k_to_compute
-        )
+        gram_matrix = intermediary_matrix @ intermediary_matrix.T
+        if k_to_compute >= gram_matrix.shape[0]:
+            # ARPACK cannot return every eigenpair. eigsh would fall back to
+            # a dense eigh here anyway (with a RuntimeWarning), so call it
+            # directly: same result, no warning.
+            _, k_eignvectors = eigh(gram_matrix)
+        else:
+            _, k_eignvectors = eigsh(gram_matrix, k_to_compute)
 
         intermediary_matrix = k_eignvectors.T @ intermediary_matrix
 
