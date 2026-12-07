@@ -21,7 +21,7 @@ def valid_options() -> list:
     list: list[str]
         list of valid options
     """
-    return ["loadings", "statsmap"]
+    return ["loadings", "statsmap", "interp"]
 
 
 def invalid_options(option: str, avaiable_options: list) -> None:
@@ -65,14 +65,17 @@ def usage_message() -> None:
     """
     print(f"""
     {nfact_stats_splash()}
-NFACT Stats has two sub functions. 
+NFACT Stats has three sub functions. 
     - loadings. Calculates How similar the dual regression is to the group level
     - statsmap. Creates from given component numbers a single map of those components
+    - interp. Defines group components by their Dice overlap with an atlas
 
 RUN: 
 nfact_stats loadings --help 
 \tOR:
 nfact_stats statsmap --help
+\tOR:
+nfact_stats interp --help
 for further info
     """)
     exit(0)
@@ -243,6 +246,114 @@ def stat_map_args(args) -> dict:
     )
 
 
+def interp_args(args) -> None:
+    """
+    Function to get arguments
+    to run NFACT interp
+
+    Parameters
+    -----------
+    args: object
+        Argparse subparsers object
+
+    Returns
+    -------
+    None
+    """
+    col = colours()
+    interp_parser = args.add_parser(
+        "interp", help="Define group components by Dice overlap with an atlas"
+    )
+    interp_parser.add_argument(
+        "-O",
+        "--overwrite",
+        dest="overwrite",
+        action="store_true",
+        default=False,
+        help="Overwrites previous file structure",
+    )
+    interp_parser.add_argument(
+        "-o",
+        "--outdir",
+        dest="outdir",
+        help="Path to output directory",
+    )
+    decomp_args = interp_parser.add_argument_group(
+        f"{col['plum']}Decomp options{col['reset']}"
+    )
+    nfact_decomp_folder(decomp_args)
+    algo_arg(decomp_args)
+    atlas_args = interp_parser.add_argument_group(
+        f"{col['pink']}Atlas options{col['reset']}"
+    )
+    atlas_args.add_argument(
+        "-A",
+        "--atlas",
+        dest="atlas",
+        nargs="+",
+        help="""
+        Atlas file(s). A dlabel/dscalar cifti, L and R
+        label.gii files and/or a nifti volume of
+        integer labels. 0 is treated as unlabelled.
+        """,
+    )
+    atlas_args.add_argument(
+        "-L",
+        "--labels",
+        dest="labels",
+        default=None,
+        help="""
+        csv of label names. First column is the label value,
+        second is the name. Overrides names stored in the atlas.
+        Required to name a nifti atlas.
+        """,
+    )
+    atlas_args.add_argument(
+        "--atlas_surfaces",
+        dest="atlas_surfaces",
+        nargs=2,
+        default=None,
+        metavar=("LEFT", "RIGHT"),
+        help="""
+        Left and right surfaces of the atlas resolution.
+        Needed with --component_surfaces when the atlas and
+        components have different numbers of vertices.
+        """,
+    )
+    atlas_args.add_argument(
+        "--component_surfaces",
+        dest="component_surfaces",
+        nargs=2,
+        default=None,
+        metavar=("LEFT", "RIGHT"),
+        help="""
+        Left and right surfaces of the component resolution,
+        in the same space as --atlas_surfaces (i.e both inflated).
+        """,
+    )
+    atlas_args.add_argument(
+        "-t",
+        "--threshold",
+        dest="threshold",
+        default=2,
+        type=float,
+        help="""
+        Z score to threshold each component at before
+        binarising. Default is 2. 0 is no thresholding.
+        """,
+    )
+    atlas_args.add_argument(
+        "-m",
+        "--name",
+        dest="name",
+        default="atlas",
+        help="""
+        Name of the atlas used to name the output
+        (<name>_<algo>_dim<dim>_definitions.csv).
+        """,
+    )
+
+
 def nfact_stats_splash() -> str:
     """
     Function to return NFACT splash
@@ -290,6 +401,7 @@ def nfact_stats_modules() -> dict:
     subparsers = args.add_subparsers(dest="command")
     comp_loading_args(subparsers)
     stat_map_args(subparsers)
+    interp_args(subparsers)
     return args
 
 
