@@ -3,7 +3,6 @@ from pathlib import Path
 import re
 from ast import literal_eval
 import numpy as np
-from NFACT.base.scaling import standard_scale
 from glob import glob
 from NFACT.base.utils import error_and_exit, colours
 from NFACT.base.setup import make_directory
@@ -137,12 +136,15 @@ def normalization(img_data: np.array) -> np.array:
         array of zscores reshaped
         to be saved as a imge
     """
+    from sklearn.preprocessing import StandardScaler
+
     n_voxels = np.prod(img_data.shape[:-1])
     n_vol = img_data.shape[-1]
     reshaped_data = img_data.reshape(n_voxels, n_vol)
     non_zero_mask = ~(reshaped_data == 0).all(axis=1)
     z_scores = np.zeros_like(reshaped_data)
-    z_scores[non_zero_mask] = standard_scale(reshaped_data[non_zero_mask])
+    scaler = StandardScaler()
+    z_scores[non_zero_mask] = scaler.fit_transform(reshaped_data[non_zero_mask])
     return z_scores.reshape(img_data.shape)
 
 

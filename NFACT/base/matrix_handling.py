@@ -1,5 +1,4 @@
 from NFACT.base.utils import colours, nprint, error_and_exit
-from NFACT.base.scaling import standard_scale
 import numpy as np
 import os
 import lz4.frame
@@ -58,12 +57,14 @@ def normalise_components(grey_matter: np.array, white_matter: np.array) -> dict:
     dict: dictionary.
         dictionary of normalised components
     """
+    from sklearn.preprocessing import StandardScaler
+
     col = colours()
     nprint(f"{col['pink']}Normalising:{col['reset']} Components")
 
     return {
-        "grey_matter": standard_scale(grey_matter),
-        "white_matter": standard_scale(white_matter.T).T,
+        "grey_matter": StandardScaler().fit_transform(grey_matter),
+        "white_matter": StandardScaler().fit_transform(white_matter.T).T,
     }
 
 
