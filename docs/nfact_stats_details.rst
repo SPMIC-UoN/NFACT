@@ -126,6 +126,11 @@ The atlas is resampled into component space:
 
 Only vertices/voxels in the seed (non-zero in any component) are used, so image background and medial wall do not count towards the atlas networks.
 
+Components and atlases can be surface only, volume only or both, and can have one or both hemispheres. 
+Only the parts both have are scored, i.e a surface atlas with surface and volume components defines the components on the surfaces only (with a warning). 
+If the atlas covers none of the components interp exits with an error. 
+The hemisphere of gifti files is taken from their AnatomicalStructurePrimary metadata, or from the file name (left/right, L/R or FreeSurfer lh/rh).
+
 Output is ``<name>_<algo>_dim<dim>_definitions.csv`` in the nfact_stats folder, with one row per component: the best matching network, its Dice score and the Dice score with every network.
 
 Usage

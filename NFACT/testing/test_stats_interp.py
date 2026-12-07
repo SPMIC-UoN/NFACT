@@ -495,3 +495,177 @@ def test_interp_cli_args(tmp_path: Path) -> None:
     assert args["threshold"] == 2
     processed = process_nfactstats_args(args)
     assert processed["group_grey"] == [str(comp_dir / "G_NMF_dim3.dscalar.nii")]
+
+
+def _write_volume_dlabel_atlas(directory: Path) -> list:
+    """
+    Function to write a dlabel atlas with only a volume (no surfaces)
+
+    Parameters
+    ----------
+    directory: Path
+        directory to write to
+
+    Returns
+    -------
+    list: list object
+        list with the dlabel path
+    """
+    from nibabel.cifti2 import BrainModelAxis, Cifti2Header, Cifti2Image, LabelAxis
+
+    vol = _atlas_volume()
+    brain_model = BrainModelAxis.from_mask(
+        np.ones(vol.shape, dtype=bool), affine=vol.affine, name="thalamus_left"
+    )
+    label_table = {key: (name, (0.5, 0.5, 0.5, 1.0)) for key, name in NETWORKS.items()}
+    header = Cifti2Header.from_axes(
+        (LabelAxis(["networks"], [label_table]), brain_model)
+    )
+    path = directory / "atlas_volume.dlabel.nii"
+    data = vol.get_fdata().reshape(1, -1).astype(np.float32)
+    nb.save(Cifti2Image(data, header), str(path))
+    return [str(path)]
+
+
+def _freesurfer_named_atlas(directory: Path, gifti_atlas: dict) -> dict:
+    """
+    Function to copy the L/R label.gii atlas to
+    FreeSurfer style lh./rh. names
+
+    Parameters
+    ----------
+    directory: Path
+        directory to write to
+    gifti_atlas: dict
+        output of _write_gifti_nifti_atlas
+
+    Returns
+    -------
+    dict: dictionary
+        atlas file list and labels csv path
+    """
+    paths = []
+    for source, hemi in zip(gifti_atlas["atlas"][:2], ("lh", "rh")):
+        target = directory / f"{hemi}.networks.label.gii"
+        target.write_bytes(Path(source).read_bytes())
+        paths.append(str(target))
+    return {"atlas": paths, "labels": gifti_atlas["labels"]}
+
+
+# comp 2 is the 10 left NetA vertices. Its NetA dice depends on which parts
+# are scored: NetA has 10 L + 10 R vertices and 32 voxels.
+SURFACES_ONLY = 2 * 10 / (10 + 20)
+LEFT_ONLY = 2 * 10 / (10 + 10)
+COVERAGE_CASES = {
+    "surface comps, surface atlas": ("surf", "surf", SURFACES_ONLY),
+    "volume comps, volume atlas": ("vol", "vol", 0.0),
+    "surface+volume comps, surface atlas": ("surf_vol", "surf", SURFACES_ONLY),
+    "surface+volume comps, volume atlas": ("surf_vol", "vol", 0.0),
+    "cifti comps, surface atlas": ("cifti", "surf", SURFACES_ONLY),
+    "cifti comps, volume-only dlabel": ("cifti", "vol_dlabel", 0.0),
+    "volume comps, volume-only dlabel": ("vol", "vol_dlabel", 0.0),
+    "left comps, L/R atlas": ("left", "surf", LEFT_ONLY),
+    "L/R comps, left atlas": ("surf", "left", LEFT_ONLY),
+    "surface comps, lh/rh named atlas": ("surf", "lh_rh", SURFACES_ONLY),
+}
+
+
+@pytest.mark.parametrize("case", list(COVERAGE_CASES))
+def test_interp_surface_or_volume_only(tmp_path: Path, case: str) -> None:
+    """
+    Function to test interp when the components and/or atlas only have
+    surfaces, only have a volume or only one hemisphere: only the parts
+    both cover are scored.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    case: str
+        key of COVERAGE_CASES
+
+    Returns
+    -------
+    None
+    """
+    comp_type, atlas_type, expected_comp2 = COVERAGE_CASES[case]
+    comp_dir = tmp_path / "components"
+    comp_dir.mkdir()
+    gifti_nifti = _write_gifti_nifti_components(comp_dir)
+    group_grey = {
+        "surf": gifti_nifti[:2],
+        "vol": gifti_nifti[2:],
+        "surf_vol": gifti_nifti,
+        "left": gifti_nifti[:1],
+        "cifti": None,
+    }[comp_type]
+    if comp_type == "cifti":
+        cifti_dir = tmp_path / "cifti"
+        cifti_dir.mkdir()
+        group_grey = _write_cifti_components(cifti_dir)
+
+    gifti_atlas = _write_gifti_nifti_atlas(tmp_path)
+    atlas = {
+        "surf": {"atlas": gifti_atlas["atlas"][:2], "labels": gifti_atlas["labels"]},
+        "vol": {"atlas": gifti_atlas["atlas"][2:], "labels": gifti_atlas["labels"]},
+        "left": {"atlas": gifti_atlas["atlas"][:1], "labels": gifti_atlas["labels"]},
+        "vol_dlabel": {"atlas": _write_volume_dlabel_atlas(tmp_path), "labels": None},
+        "lh_rh": _freesurfer_named_atlas(tmp_path, gifti_atlas),
+    }[atlas_type]
+
+    interp_main(
+        {
+            "group_grey": group_grey,
+            "stats_dir": str(tmp_path),
+            "algo": "NMF",
+            "dim": "3",
+            "threshold": 0,
+            "name": "test",
+            **atlas,
+            **_surfaces(tmp_path),
+        }
+    )
+    definitions = pd.read_csv(tmp_path / "test_NMF_dim3_definitions.csv")
+    assert list(definitions.columns) == ["component", "network", "dice", "NetA", "NetB"]
+    assert definitions.loc[0, "network"] == "NetA"
+    assert definitions.loc[0, "NetA"] == pytest.approx(1.0)
+    assert definitions.loc[0, "NetB"] == 0.0
+    if comp_type != "left" and atlas_type != "left":
+        assert definitions.loc[1, "network"] == "NetB"
+        assert definitions.loc[1, "NetB"] == pytest.approx(1.0)
+    assert definitions.loc[2, "NetA"] == pytest.approx(expected_comp2)
+    if expected_comp2 == 0:
+        # comp 2 has nothing in the scored parts, so no network
+        assert pd.isna(definitions.loc[2, "network"])
+
+
+def test_interp_exits_when_atlas_covers_nothing(tmp_path: Path) -> None:
+    """
+    Function to test a volume atlas with surface only
+    components exits with a clear error.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    comp_dir = tmp_path / "components"
+    comp_dir.mkdir()
+    gifti_atlas = _write_gifti_nifti_atlas(tmp_path)
+    with pytest.raises(SystemExit):
+        interp_main(
+            {
+                "group_grey": _write_gifti_nifti_components(comp_dir)[:2],
+                "stats_dir": str(tmp_path),
+                "algo": "NMF",
+                "dim": "3",
+                "threshold": 0,
+                "name": "test",
+                "atlas": gifti_atlas["atlas"][2:],
+                "labels": gifti_atlas["labels"],
+            }
+        )
