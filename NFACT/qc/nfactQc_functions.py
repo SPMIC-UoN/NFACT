@@ -3,8 +3,7 @@ from pathlib import Path
 import re
 from ast import literal_eval
 import numpy as np
-import nibabel as nb
-from sklearn.preprocessing import StandardScaler
+from NFACT.base.scaling import standard_scale
 from glob import glob
 from NFACT.base.utils import error_and_exit, colours
 from NFACT.base.setup import make_directory
@@ -85,6 +84,8 @@ def save_gifti(filename: str, meta_data: object, img_data: np.ndarray) -> np.nda
     -------
     None
     """
+    import nibabel as nb
+
     darrays = [
         nb.gifti.GiftiDataArray(
             img_data,
@@ -116,6 +117,8 @@ def save_nifti(filename: str, meta_data: np.array, data: np.array) -> None:
     -------
     None
     """
+    import nibabel as nb
+
     nb.Nifti1Image(data.astype(np.float32), meta_data).to_filename(filename)
 
 
@@ -139,8 +142,7 @@ def normalization(img_data: np.array) -> np.array:
     reshaped_data = img_data.reshape(n_voxels, n_vol)
     non_zero_mask = ~(reshaped_data == 0).all(axis=1)
     z_scores = np.zeros_like(reshaped_data)
-    scaler = StandardScaler()
-    z_scores[non_zero_mask] = scaler.fit_transform(reshaped_data[non_zero_mask])
+    z_scores[non_zero_mask] = standard_scale(reshaped_data[non_zero_mask])
     return z_scores.reshape(img_data.shape)
 
 
@@ -302,6 +304,8 @@ def create_hitmaps(
     -------
     None
     """
+    import nibabel as nb
+
     hitmap_loaders = {
         "gifti": create_gifti_hitmap,
         "nifti": create_nifti_hitmap,
@@ -414,6 +418,8 @@ def create_cifti_hitmap(
      None
 
     """
+    import nibabel as nb
+
     col = colours()
     left_hitmap = surface_hitcount_maps(img_data["L_surf"].T, normalize, threshold)
     right_hitmap = surface_hitcount_maps(img_data["R_surf"].T, normalize, threshold)
