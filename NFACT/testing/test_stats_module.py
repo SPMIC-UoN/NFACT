@@ -25,6 +25,7 @@ from NFACT.stats.statsmap import (
     merge_components,
     merge_volumes,
     normalization,
+    statsmap_main,
     sub_variance,
     subject_variability_map,
 )
@@ -195,12 +196,12 @@ def test_subject_variability_and_variance_maps() -> None:
 
     group_map = np.ones((4, 4, 4), dtype=np.float64)
     subject_volume = np.stack([group_map * 1.5, group_map * 2.0], axis=3)
-    variance_volumes = get_variance_maps(group_map, subject_volume, vol=True)
+    variance_volumes = get_variance_maps(group_map, subject_volume)
     assert variance_volumes.shape == (4, 4, 4, 2)
 
     group_surface = np.ones(50, dtype=np.float64)
     subject_surface = np.stack([group_surface * 1.5, group_surface * 2.0], axis=1)
-    variance_surfaces = get_variance_maps(group_surface, subject_surface, vol=False)
+    variance_surfaces = get_variance_maps(group_surface, subject_surface)
     assert variance_surfaces.shape == (50, 2)
 
     direct_sub_variance = sub_variance(group_surface, subject_surface[:, 0])
@@ -221,11 +222,11 @@ def test_merge_components_and_create_vol_map(tmp_path: Path) -> None:
     None
     """
     volume_4d = np.ones((5, 5, 5, 3), dtype=np.float32)
-    merged_vol = merge_components(volume_4d, comp=[0, 1], threshold=0, vol=True)
+    merged_vol = merge_components(volume_4d, comp=[0, 1], threshold=0)
     assert merged_vol.shape == (5, 5, 5)
 
     surface_2d = np.ones((50, 3), dtype=np.float32)
-    merged_surf = merge_components(surface_2d, comp=[0, 1], threshold=0, vol=False)
+    merged_surf = merge_components(surface_2d, comp=[0, 1], threshold=0)
     assert merged_surf.shape == (50,)
     assert np.allclose(merged_surf, 2.0)
 
@@ -258,16 +259,26 @@ def test_get_subjects_and_nfactstats_args(tmp_path: Path) -> None:
     """
     study_folder = tmp_path / "study_stats"
     study_folder.mkdir()
-    (study_folder / "W_sub01.nii.gz").write_text("w1")
-    (study_folder / "W_sub02.nii.gz").write_text("w2")
+    for name in (
+        "W_sub01_dim5.nii.gz",
+        "W_sub01_dim50.nii.gz",
+        "W_sub01_norm_dim5.nii.gz",
+        "W_sub010_dim5.nii.gz",
+        "W_sub02_dim5.nii.gz",
+    ):
+        (study_folder / name).write_text("w")
 
-    discovered_group = get_subjects(str(study_folder), "W", group_mode=True)
-    assert len(discovered_group) == 2
-
-    sublist_file = tmp_path / "subjects.sublist"
-    sublist_file.write_text(f"{study_folder}/sub01\n{study_folder}/sub02\n")
-    discovered_from_sublist = get_subjects(str(sublist_file), "W", group_mode=False)
-    assert len(discovered_from_sublist) == 2
+    discovered = get_subjects(
+        [f"{study_folder}/sub01", f"{study_folder}/sub02"], "W", dim=5
+    )
+    # dim5 must not pick up dim50, sub01 must not pick up sub010,
+    # and normalised output is ignored
+    assert discovered == [
+        [str(study_folder / "W_sub01_dim5.nii.gz")],
+        [str(study_folder / "W_sub02_dim5.nii.gz")],
+    ]
+    with pytest.raises(SystemExit):
+        get_subjects([f"{study_folder}/sub03"], "W", dim=5)
 
     incomplete_args = {
         "list_of_subjects": None,
@@ -278,3 +289,297 @@ def test_get_subjects_and_nfactstats_args(tmp_path: Path) -> None:
     with pytest.raises(SystemExit) as exit_missing_args:
         process_nfactstats_args(incomplete_args)
     assert exit_missing_args.value.code == 1
+
+
+def test_merge_components_thresholds_within_mask() -> None:
+    """
+    Function to test that merge_components thresholds each component
+    (using only non-zero elements) before summing, for volumes and surfaces.
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    None
+    """
+    # 2 components over 4 in-mask voxels, rest of the volume is background
+    volume = np.zeros((6, 6, 6, 2))
+    in_mask = (slice(0, 1), slice(0, 1), slice(0, 4))
+    volume[in_mask + (0,)] = [1.0, 1.0, 1.0, 10.0]
+    volume[in_mask + (1,)] = [2.0, 2.0, 2.0, 2.0]
+    merged = merge_components(volume, comp=[0, 1], threshold=1)
+
+    # comp 0: mean 3.25, std ~3.9 -> only the 10 survives.
+    # comp 1: constant, threshold == 2 so nothing is below it.
+    assert np.allclose(merged[0, 0, :4], [2.0, 2.0, 2.0, 12.0])
+    assert merged.sum() == pytest.approx(18.0)
+    # original data must not be modified
+    assert volume[0, 0, 0, 0] == 1.0
+
+    surface = volume[0, 0, :, :]
+    assert np.allclose(
+        merge_components(surface, comp=[0, 1], threshold=1)[:4], [2, 2, 2, 12]
+    )
+
+    with pytest.raises(SystemExit):
+        merge_components(surface, comp=[0, 5], threshold=0)
+
+
+N_COMPS = 3
+VOL_SHAPE = (4, 4, 4)
+N_VERTS = 20
+
+
+def _components(seed: int, shape: tuple) -> np.ndarray:
+    """
+    Function to make positive random components with
+    the component axis last.
+
+    Parameters
+    ----------
+    seed: int
+        random seed
+    shape: tuple
+        shape without the component axis
+
+    Returns
+    -------
+    np.ndarray: array
+        random components
+    """
+    return np.random.default_rng(seed).uniform(0.5, 1.5, shape + (N_COMPS,))
+
+
+def _save_gifti(data: np.ndarray, path: Path) -> None:
+    """
+    Function to save (vertices, comp) data as a func.gii
+
+    Parameters
+    ----------
+    data: np.ndarray
+        data to save
+    path: Path
+        file to save to
+
+    Returns
+    -------
+    None
+    """
+    darrays = [
+        nb.gifti.GiftiDataArray(np.asarray(col, dtype=np.float32), intent=2001)
+        for col in data.T
+    ]
+    nb.GiftiImage(darrays=darrays).to_filename(str(path))
+
+
+def _cifti_brain_model() -> object:
+    """
+    Function to make a small brain model axis
+    of two cortices and a subcortical volume
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    BrainModelAxis
+        brain model axis
+    """
+    from nibabel.cifti2 import BrainModelAxis
+
+    vol_mask = np.zeros(VOL_SHAPE, dtype=bool)
+    vol_mask[1:3, 1:3, 1:3] = True
+    return (
+        BrainModelAxis.from_mask(np.ones(N_VERTS, dtype=bool), name="CortexLeft")
+        + BrainModelAxis.from_mask(np.ones(N_VERTS, dtype=bool), name="CortexRight")
+        + BrainModelAxis.from_mask(vol_mask, affine=np.eye(4), name="thalamus_left")
+    )
+
+
+def _save_cifti(data: np.ndarray, path: Path) -> None:
+    """
+    Function to save (grayordinates, comp) data as a dscalar
+
+    Parameters
+    ----------
+    data: np.ndarray
+        data to save
+    path: Path
+        file to save to
+
+    Returns
+    -------
+    None
+    """
+    from nibabel.cifti2 import Cifti2Header, Cifti2Image, ScalarAxis
+
+    scalar = ScalarAxis([f"comp_{idx}" for idx in range(N_COMPS)])
+    header = Cifti2Header.from_axes((scalar, _cifti_brain_model()))
+    nb.save(Cifti2Image(data.T.astype(np.float32), header), str(path))
+
+
+def _write_grey(directory: Path, prefix: str, grey_type: str, seed: int) -> dict:
+    """
+    Function to write one set of grey matter components
+
+    Parameters
+    ----------
+    directory: Path
+        directory to write to
+    prefix: str
+        i.e G_NMF_dim3 or G_sub-01_dim3
+    grey_type: str
+        cifti, gifti or nifti
+    seed: int
+        random seed
+
+    Returns
+    -------
+    dict: dictionary
+        part name to data written
+    """
+    if grey_type == "cifti":
+        n_grayordinates = len(_cifti_brain_model())
+        data = _components(seed, (n_grayordinates,))
+        _save_cifti(data, directory / f"{prefix}.dscalar.nii")
+        return {"cifti": data}
+    if grey_type == "gifti":
+        left = _components(seed, (N_VERTS,))
+        right = _components(seed + 100, (N_VERTS,))
+        _save_gifti(left, directory / f"{prefix}_left_seed.func.gii")
+        _save_gifti(right, directory / f"{prefix}_right_seed.func.gii")
+        return {"left_seed": left, "right_seed": right}
+    data = _components(seed, VOL_SHAPE)
+    nb.save(
+        nb.Nifti1Image(data, np.eye(4)), str(directory / f"{prefix}_thalamus.nii.gz")
+    )
+    return {"thalamus": data}
+
+
+def _load_map(path: Path) -> np.ndarray:
+    """
+    Function to load a saved statsmap with maps as the last axis
+
+    Parameters
+    ----------
+    path: Path
+        path to map
+
+    Returns
+    -------
+    np.ndarray: array
+        map data
+    """
+    img = nb.load(str(path))
+    if str(path).endswith(".dscalar.nii"):
+        return np.asarray(img.get_fdata()).T
+    if str(path).endswith(".gii"):
+        return np.column_stack([darray.data for darray in img.darrays])
+    return img.get_fdata()
+
+
+GREY_OUTPUTS = {
+    "cifti": {"cifti": "{prefix}.dscalar.nii"},
+    "gifti": {
+        "left_seed": "{prefix}_left_seed.func.gii",
+        "right_seed": "{prefix}_right_seed.func.gii",
+    },
+    "nifti": {"thalamus": "{prefix}_thalamus.nii.gz"},
+}
+
+
+@pytest.mark.parametrize("grey_type", ["cifti", "gifti", "nifti"])
+def test_statsmap_main_subjects_and_variance(tmp_path: Path, grey_type: str) -> None:
+    """
+    Function to test statsmap end to end for each grey matter type:
+    subject level maps, variance maps and group only maps.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    grey_type: str
+        cifti, gifti or nifti grey matter
+
+    Returns
+    -------
+    None
+    """
+    components = [0, 2]
+    group_dir = tmp_path / "decomp"
+    dr_dir = tmp_path / "dr"
+    stats_dir = tmp_path / "stats"
+    for folder in (group_dir, dr_dir, stats_dir):
+        folder.mkdir()
+
+    group_wm = _components(0, VOL_SHAPE)
+    nb.save(nb.Nifti1Image(group_wm, np.eye(4)), str(group_dir / "W_NMF_dim3.nii.gz"))
+    group_gm = _write_grey(group_dir, "G_NMF_dim3", grey_type, seed=1)
+
+    subjects = ["sub-01", "sub-02"]
+    sub_wm, sub_gm = [], []
+    for idx, sub in enumerate(subjects):
+        wm = _components(10 + idx, VOL_SHAPE)
+        nb.save(nb.Nifti1Image(wm, np.eye(4)), str(dr_dir / f"W_{sub}_dim3.nii.gz"))
+        sub_wm.append(wm)
+        sub_gm.append(_write_grey(dr_dir, f"G_{sub}_dim3", grey_type, seed=20 + idx))
+
+    args = {
+        "group_white": str(group_dir / "W_NMF_dim3.nii.gz"),
+        "group_grey": sorted(str(path) for path in group_dir.glob("G_*")),
+        "dr_output": [str(dr_dir / sub) for sub in subjects],
+        "dim": 3,
+        "components": components,
+        "threshold": 0,
+        "map_name": "net",
+        "group-only": False,
+        "skip": False,
+        "stats_dir": str(stats_dir),
+    }
+    statsmap_main(args)
+
+    # White matter: 4D, one merged map per subject
+    w_map = _load_map(stats_dir / "W_net.nii.gz")
+    expected_w = np.stack([wm[..., components].sum(-1) for wm in sub_wm], axis=-1)
+    assert np.allclose(w_map, expected_w)
+    assert _load_map(stats_dir / "variance_W_net.nii.gz").shape == expected_w.shape
+
+    # Grey matter: same format as the input, one map per subject
+    for part, pattern in GREY_OUTPUTS[grey_type].items():
+        g_map = _load_map(stats_dir / pattern.format(prefix="G_net"))
+        expected_g = np.stack(
+            [gm[part][..., components].sum(-1) for gm in sub_gm], axis=-1
+        )
+        assert np.allclose(g_map, expected_g, atol=1e-5)
+
+        variance = _load_map(stats_dir / pattern.format(prefix="variance_G_net"))
+        group_merged = group_gm[part][..., components].sum(-1)
+        expected_variance = np.stack(
+            [
+                sub_variance(group_merged, expected_g[..., sub])
+                for sub in range(len(subjects))
+            ],
+            axis=-1,
+        )
+        assert np.allclose(variance, expected_variance, atol=1e-5)
+
+    # Group only: single map from the group components
+    group_stats = tmp_path / "group_stats"
+    group_stats.mkdir()
+    statsmap_main(
+        {**args, "group-only": True, "dr_output": None, "stats_dir": str(group_stats)}
+    )
+    assert np.allclose(
+        _load_map(group_stats / "W_net.nii.gz")[..., 0],
+        group_wm[..., components].sum(-1),
+    )
+    for part, pattern in GREY_OUTPUTS[grey_type].items():
+        assert np.allclose(
+            _load_map(group_stats / pattern.format(prefix="G_net"))[..., 0],
+            group_gm[part][..., components].sum(-1),
+            atol=1e-5,
+        )
+    assert not list(group_stats.glob("variance_*"))

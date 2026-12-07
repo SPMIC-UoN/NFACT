@@ -69,8 +69,11 @@ def get_group_level_decomp(args: dict, paths: dict) -> dict:
     args["group_white"] = os.path.join(
         paths["component_path"], f"W_{args['algo']}_dim{args['dim']}.nii.gz"
     )
-    args["group_grey"] = glob.glob(
-        os.path.join(paths["component_path"], f"G_{args['algo']}_dim{args['dim']}*")
+    group_grey_stem = os.path.join(
+        paths["component_path"], f"G_{args['algo']}_dim{args['dim']}"
+    )
+    args["group_grey"] = sorted(
+        glob.glob(f"{group_grey_stem}.*") + glob.glob(f"{group_grey_stem}_*")
     )
     del paths
     return args
