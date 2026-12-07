@@ -1,8 +1,5 @@
 from NFACT.base.utils import error_and_exit, nprint, colours, Timer
 import numpy as np
-from scipy.optimize import nnls
-from joblib import Parallel, delayed
-from tqdm import tqdm
 
 try:
     import torch
@@ -154,6 +151,9 @@ def nnls_non_parallel(components: dict, connectivity_matrix: np.ndarray):
     dict
         Dictionary of components.
     """
+    from scipy.optimize import nnls
+    from tqdm import tqdm
+
     col = colours()
     nprint(f"{col['pink']}Regression:{col['reset']} White Matter")
     wm_component_white_map = np.array(
@@ -389,6 +389,8 @@ class NNLS:
             list of nnls
             output
         """
+        from scipy.optimize import nnls
+
         return [nnls(self.components, self.conn_matrix[:, col])[0] for col in cols]
 
     def run(self) -> np.ndarray:
@@ -404,6 +406,9 @@ class NNLS:
         np.ndarray
             nnls output
         """
+        from joblib import Parallel, delayed
+        from tqdm import tqdm
+
         n_cols = self.conn_matrix.shape[1]
         col_batches = [
             range(batch, min(batch + self.batch_size, n_cols))

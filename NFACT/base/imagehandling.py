@@ -1,7 +1,5 @@
 import pathlib
 import os
-import nibabel as nb
-from nibabel import cifti2
 import numpy as np
 import re
 from NFACT.base.utils import error_and_exit, nprint, colours
@@ -145,6 +143,8 @@ def save_volume(base_volume: object, data_to_save: np.ndarray, filename: str) ->
     -------
     None
     """
+    import nibabel as nb
+
     nb.Nifti1Image(
         data_to_save.astype(float), header=base_volume.header, affine=base_volume.affine
     ).to_filename(filename)
@@ -176,6 +176,7 @@ def save_white_matter(
     None
 
     """
+    import nibabel as nb
 
     lut_vol = nb.load(path_to_lookup_vol)
     coords = np.loadtxt(coords_path, dtype=int)
@@ -212,6 +213,7 @@ def save_grey_matter_volume(
     -------
     None
     """
+    import nibabel as nb
 
     vol = nb.load(seed)
     xyz_idx = np.ravel_multi_index(x_y_z_coordinates.T, vol.shape)
@@ -266,6 +268,8 @@ def save_grey_matter_gifit(
     -------
     None
     """
+    import nibabel as nb
+
     surf = nb.load(seed)
     m_wall = nb.load(roi).darrays[0].data != 0
     grey_matter_component = add_medial_wall(m_wall, grey_component)
@@ -441,6 +445,9 @@ def add_nifti(seeds: list, brainmodel: object, coords: np.ndarray) -> object:
         brain model axis
 
     """
+    import nibabel as nb
+    from nibabel import cifti2
+
     seed_ref = nb.load(seeds[2])
     for idx, seed in enumerate(seeds):
         if idx < 2:
@@ -475,6 +482,8 @@ def create_surface_brain_masks(left_seed: np.ndarray, right_seed: np.ndarray) ->
     brainmodel: BrainModelAxis
         brain model axis
     """
+    from nibabel import cifti2
+
     bm_l = cifti2.BrainModelAxis.from_mask(
         left_seed, name="CIFTI_STRUCTURE_CORTEX_LEFT"
     )
@@ -501,6 +510,7 @@ def cifti_surfaces(seeds: list) -> object:
     brainmodel: BrainModelAxis
         brain model axis
     """
+    import nibabel as nb
 
     left_seed = nb.load(seeds[0]).darrays[0].data != 0
     right_seed = nb.load(seeds[1]).darrays[0].data != 0
@@ -531,6 +541,8 @@ def cifit_medial_wall(
         with added in medial wall
 
     """
+    import nibabel as nb
+
     m_wall = np.concatenate([(nb.load(roi).darrays[0].data != 0) for roi in rois])
     gm = add_medial_wall(m_wall, grey_component[(seeds_id == 0) | (seeds_id == 1), :])
     return np.concatenate([gm, grey_component[(seeds_id != 0) & (seeds_id != 1), :]])
@@ -557,6 +569,8 @@ def create_dscalar(
         Cifti2Image with
         correct headers
     """
+    from nibabel import cifti2
+
     scalar = cifti2.cifti2_axes.ScalarAxis(
         np.linspace(0, scalar_shape, scalar_shape, dtype="int")
     )
@@ -599,6 +613,8 @@ def save_cifti(
     -------
     None
     """
+    import nibabel as nb
+
     grey_comp = cifit_medial_wall(grey_matter_component, rois, seeds_id)
     brainmodel = cifti_surfaces(seeds)
     if len(seeds) > 2:
@@ -650,6 +666,8 @@ def volume_from_cifti(data: np.ndarray, axis: object) -> object:
     object: nb.Nifti1Image
         nifti image
     """
+    import nibabel as nb
+
     data = data.T[axis.volume_mask]
     vox_indices = tuple(axis.voxel[axis.volume_mask].T)
     vol_data = np.zeros(axis.volume_shape + data.shape[1:], dtype=data.dtype)
@@ -672,6 +690,8 @@ def get_cifti_data(img_path: object) -> dict:
         dict of volume and L/R
         surfaces
     """
+    import nibabel as nb
+
     img = nb.load(img_path)
     data = img.get_fdata(dtype=np.float32)
     brain_models = img.header.get_axis(1)
@@ -704,6 +724,8 @@ def get_volume_data(img_path: str) -> np.ndarray:
     np.ndarray: array
         array of volume data
     """
+    import nibabel as nb
+
     vol = nb.load(img_path)
     return vol.get_fdata().astype(np.int32)
 
@@ -722,6 +744,8 @@ def get_surface_data(img_path: str) -> np.ndarray:
     np.ndarray: array
         array of surface data
     """
+    import nibabel as nb
+
     surface = nb.load(img_path)
 
     return np.array(

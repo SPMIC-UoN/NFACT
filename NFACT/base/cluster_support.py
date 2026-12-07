@@ -2,7 +2,6 @@ from NFACT.base.utils import colours, error_and_exit
 import os
 import subprocess
 import time
-from tqdm import tqdm
 import threading
 
 
@@ -230,6 +229,7 @@ class Queue_Monitoring:
         -------
         None
         """
+        from tqdm import tqdm
 
         self.__spinner_running = True
         spinner_thread = threading.Thread(target=self.__spinner, daemon=True)
@@ -301,6 +301,8 @@ class Queue_Monitoring:
             True if job is still running
             or False if completed.
         """
+        from tqdm import tqdm
+
         output = run_fsl_sub(
             [os.path.join(os.environ["FSLDIR"], "bin", "fsl_sub_report"), job_id]
         )

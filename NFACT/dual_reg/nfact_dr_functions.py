@@ -9,7 +9,6 @@ from NFACT.base.setup import creat_subfolder_setup
 from NFACT.base.utils import error_and_exit
 import numpy as np
 import os
-import nibabel as nb
 from glob import glob
 import re
 
@@ -212,6 +211,8 @@ def white_component(component_dir: str, group_averages_dir: str) -> np.ndarray:
         array of white matter component
         from the volume
     """
+    import nibabel as nb
+
     lookup_vol = nb.load(
         os.path.join(group_averages_dir, "lookup_tractspace_fdt_matrix2.nii.gz")
     )
@@ -267,6 +268,8 @@ def load_grey_matter_volume(
     np.ndarray
         Grey matter component matrix
     """
+    import nibabel as nb
+
     img_data = nb.load(nifti_file).get_fdata()
     return convert_volume_to_component_matrix(img_data, x_y_z_coordinates)
 
@@ -289,6 +292,8 @@ def remove_medial_wall(grey_component: np.ndarray, roi: str) -> np.ndarray:
         grey matter component with
         removed medial wall
     """
+    import nibabel as nb
+
     m_wall = nb.load(roi).darrays[0].data != 0
     return grey_component[m_wall == 1, :]
 
@@ -309,6 +314,7 @@ def load_grey_matter_gifti_seed(file_name: str, roi: str) -> np.array:
     grey_matter_component: np.array
         Reconstructed grey matter component.
     """
+    import nibabel as nb
 
     gifti_img = nb.load(file_name)
     grey_component = np.column_stack([darray.data for darray in gifti_img.darrays])

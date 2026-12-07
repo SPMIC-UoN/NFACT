@@ -1,14 +1,3 @@
-import matplotlib.pyplot as plt
-import matplotlib.colors as mcolors
-import matplotlib.cm as cm
-from matplotlib.patches import Polygon, Circle, Rectangle
-from matplotlib import patheffects
-from matplotlib.lines import Line2D
-import seaborn as sns
-from scipy.spatial import ConvexHull, KDTree, distance
-from scipy.interpolate import splprep, splev
-from scipy.optimize import minimize
-from sklearn.decomposition import PCA
 import numpy as np
 
 
@@ -77,6 +66,10 @@ class NMFgraph:
         --------
         None
         """
+        import matplotlib.pyplot as plt
+        import matplotlib.colors as mcolors
+        from scipy.spatial import distance
+
         self.proj = proj
         self.labels = labels
         self.internal_average = internal_average
@@ -118,6 +111,8 @@ class NMFgraph:
         --------
         None
         """
+        import matplotlib.pyplot as plt
+
         self.fig = plt.figure(figsize=(9, 9), facecolor=(0.05, 0.05, 0.05))
         self.ax = self.fig.add_axes([0.02, 0.02, 0.96, 0.96])
         self.ax.set_facecolor((0.05, 0.05, 0.05))
@@ -164,6 +159,8 @@ class NMFgraph:
             list of dictionaries
             containing meta data
         """
+        from scipy.spatial import ConvexHull
+
         unique_labels = np.unique(self.labels)
         meta = []
         for lab in unique_labels:
@@ -226,6 +223,8 @@ class NMFgraph:
         np.ndarray: array
             arrray of new cluster points
         """
+        from scipy.spatial import ConvexHull
+
         for _ in range(max_iter):
             mask = self._convex_contains(cluster_pts, hull_pts)
             if np.all(mask):
@@ -266,6 +265,8 @@ class NMFgraph:
         np.ndarray: array
             array of smoothed points
         """
+        from scipy.interpolate import splprep, splev
+
         _, unique_indices = np.unique(points, axis=0, return_index=True)
         points = points[np.sort(unique_indices)]
         if not np.allclose(points[0], points[-1]):
@@ -328,6 +329,8 @@ class NMFgraph:
             tuple of optimum
             values
         """
+        from scipy.spatial import ConvexHull
+        from scipy.optimize import minimize
 
         centroid = all_points.mean(axis=0)
         map_span = np.ptp(all_points, axis=0).max()
@@ -418,6 +421,8 @@ class NMFgraph:
         combined_pts: np.ndarray
             inflated hull points
         """
+        from scipy.spatial import ConvexHull, KDTree
+
         hotspot_center = np.mean(cluster_pts, axis=0)
         internal_distances = np.linalg.norm(cluster_pts - hotspot_center, axis=1)
         avg_internal_dist = np.mean(internal_distances)
@@ -457,6 +462,8 @@ class NMFgraph:
         tuple: tuple[float, np.ndarray]
             tuple of aspect_ratio and pca
         """
+        from sklearn.decomposition import PCA
+
         pca = PCA(n_components=2)
         pca.fit(cluster_pts)
         lengths = np.sqrt(pca.explained_variance_)
@@ -479,6 +486,8 @@ class NMFgraph:
         tuple: tuple[float, float]
             tuple of max_dist, min_width
         """
+        from scipy.spatial import ConvexHull, distance
+
         hull = ConvexHull(points)
         hull_points = points[hull.vertices]
 
@@ -541,6 +550,8 @@ class NMFgraph:
              max number of iterations
              Default is 50
         """
+        from scipy.spatial import ConvexHull
+
         hull = ConvexHull(cluster_pts)
         hull_pts = cluster_pts[hull.vertices]
 
@@ -670,6 +681,8 @@ class NMFgraph:
         pts: np.ndarray
             hull points
         """
+        from scipy.spatial import ConvexHull
+
         hull = ConvexHull(pts)
         return pts[hull.vertices]
 
@@ -693,6 +706,8 @@ class NMFgraph:
         --------
         None
         """
+        from matplotlib.patches import Polygon
+
         core_poly = Polygon(
             hull_smooth,
             closed=True,
@@ -719,6 +734,8 @@ class NMFgraph:
         -------
         None
         """
+        from matplotlib import patheffects
+
         txt = self.ax.text(
             centroid_pos[0],
             centroid_pos[1],
@@ -748,6 +765,8 @@ class NMFgraph:
         -------
         None
         """
+        from matplotlib.patches import Circle
+
         ring = Circle(
             centroid_pos,
             radius=self.uniform_radius,
@@ -884,6 +903,8 @@ class NMFgraph:
         -------
         None
         """
+        from matplotlib.patches import Rectangle
+
         rect = Rectangle(
             (0, 0),
             1,
@@ -920,6 +941,9 @@ class NMFgraph:
         -------
         None
         """
+        import matplotlib.pyplot as plt
+        import matplotlib.cm as cm
+
         sm = cm.ScalarMappable(cmap=self.cmap, norm=self.norm)
         sm.set_array([])
 
@@ -977,6 +1001,9 @@ class NMFgraph:
         -------
         None
         """
+        import matplotlib.pyplot as plt
+        from matplotlib.lines import Line2D
+
         legend_elements = [
             Line2D(
                 [0],
@@ -1057,6 +1084,7 @@ class NMFgraph:
         size_frac : float
             fraction of map span used as square size
         """
+        from matplotlib.patches import Rectangle
 
         half_size = self.uniform_radius
         square = Rectangle(
@@ -1086,6 +1114,8 @@ class NMFgraph:
         -------
         None
         """
+        import matplotlib.pyplot as plt
+
         self._setup_axis()
         self._plot_points()
         self._ring_radius()
@@ -1119,6 +1149,9 @@ def plot_matrix(file_path: str, mat: np.ndarray, title: str) -> None:
     -------
     None
     """
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+
     ax = sns.heatmap(mat, xticklabels="", yticklabels="")
     ax.set_title(title)
     plt.savefig(file_path, format="tiff", dpi=300, bbox_inches="tight")
@@ -1145,6 +1178,8 @@ def plot_cluster_stats(
     --------
     None
     """
+    import matplotlib.pyplot as plt
+
     plt.style.use("bmh")
     plt.figure(2)
     step = max(1, round(clusters_scores["clusternumber"].shape[0] / 100 * 10))

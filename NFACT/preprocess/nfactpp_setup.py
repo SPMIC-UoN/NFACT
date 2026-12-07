@@ -4,7 +4,6 @@ from NFACT.base.filesystem import make_directory
 from NFACT.base.imagehandling import check_files_are_imaging_files
 import os
 import re
-from file_tree import FileTree
 
 
 def check_roi_seed_len(seed: list, roi: list):
@@ -120,6 +119,8 @@ def load_file_tree(tree_name: str) -> object:
     tree: FileTree object
         filetree object
     """
+    from file_tree import FileTree
+
     if os.path.exists(tree_name):
         filetree_to_load = tree_name
     else:

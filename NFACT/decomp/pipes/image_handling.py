@@ -1,5 +1,4 @@
 import numpy as np
-from sklearn.preprocessing import StandardScaler
 import os
 from NFACT.base.imagehandling import (
     save_white_matter,
@@ -237,6 +236,7 @@ def create_wta_map(
     np.array: array
         array of thresholded component
     """
+    from sklearn.preprocessing import StandardScaler
 
     component_zscored = StandardScaler().fit_transform(component)
     component_max = np.max(component_zscored, axis=axis, keepdims=True)
