@@ -1,9 +1,6 @@
 import numpy as np
 from NFACT.decomp.decomposition.sso.sso_functions import load_initialisation
-from NFACT.base.utils import colours, error_and_exit
-from sklearn.decomposition import NMF
-from sklearn.utils._testing import ignore_warnings
-from sklearn.exceptions import ConvergenceWarning
+from NFACT.base.utils import colours, error_and_exit, ignore_convergence_warnings
 
 import os
 import warnings
@@ -86,7 +83,7 @@ def nmf_gpu_run(
     }
 
 
-@ignore_warnings(category=ConvergenceWarning)
+@ignore_convergence_warnings
 def nmf_decomp(
     parameters: dict,
     fdt_matrix: np.ndarray,
@@ -116,6 +113,8 @@ def nmf_decomp(
         dictionary of grey and white matter
         components
     """
+    from sklearn.decomposition import NMF
+
     if W_mat is not None and H_mat is not None:
         parameters = parameters.copy()
         parameters["init"] = "custom"

@@ -2,12 +2,6 @@ from NFACT.base.utils import error_and_exit, colours
 from NFACT.base.imagehandling import save_white_matter, save_grey_matter_components
 from NFACT.base.filesystem import make_directory
 import numpy as np
-from scipy.cluster.hierarchy import linkage, fcluster
-from scipy.spatial.distance import squareform, cdist
-from sklearn.preprocessing import StandardScaler
-from sklearn.metrics import pairwise_distances as pdist
-from sklearn.decomposition import PCA
-from tqdm import tqdm
 import warnings
 import os
 
@@ -31,6 +25,8 @@ class CCA:
         -------
         None
         """
+        from sklearn.metrics import pairwise_distances as pdist
+
         self.cca_data = self._scale_data(cca_data)
         self.epochs = epochs
         self.estimate_num = len(self.cca_data)
@@ -81,6 +77,8 @@ class CCA:
         np.ndarray: array
             array of scaled data
         """
+        from sklearn.preprocessing import StandardScaler
+
         return StandardScaler().fit_transform(data_to_scale)
 
     def _calculate_lamda(self) -> float:
@@ -103,6 +101,8 @@ class CCA:
 
     def _intial_projection(self) -> np.ndarray:
         """ """
+        from sklearn.decomposition import PCA
+
         return PCA(n_components=2).fit_transform(self.cca_data)
 
     def _calculate_alpha(self) -> float:
@@ -135,6 +135,8 @@ class CCA:
         projections: np.ndarray
             projects from CCA
         """
+        from scipy.spatial.distance import cdist
+        from tqdm import tqdm
 
         for epoch in tqdm(
             range(self.epochs),
@@ -423,6 +425,9 @@ def clustering_linkage(dis: np.ndarray) -> np.ndarray:
        a merge distance array
        from clustering
     """
+    from scipy.cluster.hierarchy import linkage
+    from scipy.spatial.distance import squareform
+
     dis_flatened = squareform(dis, checks=False)
     return linkage(dis_flatened, method="average")
 
@@ -506,6 +511,8 @@ def dendogram_cut(link_mat: np.ndarray, elbow_height: float, dim: int) -> np.nda
     np.ndarray: array
         array of labels
     """
+    from scipy.cluster.hierarchy import fcluster
+
     intial_run = fcluster(link_mat, t=elbow_height, criterion="distance")
     if cluster_valid(intial_run, dim):
         return intial_run

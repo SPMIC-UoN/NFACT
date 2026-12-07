@@ -2,7 +2,6 @@ from NFACT.base.utils import colours, error_and_exit, no_args
 from NFACT.base.filesystem import write_to_file
 from NFACT.base.config import get_nfact_arguments, process_dictionary_arguments
 import inspect
-from sklearn.decomposition import FastICA, NMF
 import json
 import os
 import argparse
@@ -107,7 +106,7 @@ def nfact_config_spalsh() -> str:
     """
 
     col = colours()
-    return f"""
+    return rf"""
 {col["pink"]} 
  _   _______ ___  _____ _____                    __ _       
 | \ | |  ___/ _ \/  __ \_   _|                  / _(_)      
@@ -349,6 +348,7 @@ def create_combined_algo_dict() -> dict:
         dict of ICA and NMF
         arguments
     """
+    from sklearn.decomposition import FastICA, NMF
 
     dictionary_to_save = {"ica": get_arguments(FastICA), "nmf": get_arguments(NMF)}
     del dictionary_to_save["nmf"]["n_components"]
@@ -598,9 +598,10 @@ def zip_nfact_pp_dir(nfact_pp_dir: str) -> None:
         if fdt_mat.is_file():
             print("Working on subject:", Path(fdt_mat).parents[1].name)
             try:
-                with open(fdt_mat, "rb") as f_in, lz4.frame.open(
-                    str(fdt_mat) + ".lz4", "wb"
-                ) as f_out:
+                with (
+                    open(fdt_mat, "rb") as f_in,
+                    lz4.frame.open(str(fdt_mat) + ".lz4", "wb") as f_out,
+                ):
                     shutil.copyfileobj(f_in, f_out)
                     fdt_mat.unlink()
             except Exception as e:

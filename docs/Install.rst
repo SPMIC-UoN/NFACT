@@ -8,7 +8,7 @@ Before NFACT can be installed it needs a number of external dependencies.
 External dependencies
 ---------------------
 
-NFACT is written in python and works for python 3.10 - 3.12. NFACT may work for other python versions but hasn't been tested. 
+NFACT is written in python and works for python 3.10 - 3.14. NFACT may work for other python versions but hasn't been tested. 
 
 To check which python version you are using::
 

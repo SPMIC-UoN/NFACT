@@ -1,6 +1,4 @@
 from NFACT.base.utils import colours, nprint, error_and_exit
-from sklearn.preprocessing import StandardScaler
-import scipy.sparse as sps
 import numpy as np
 import os
 import lz4.frame
@@ -59,6 +57,8 @@ def normalise_components(grey_matter: np.array, white_matter: np.array) -> dict:
     dict: dictionary.
         dictionary of normalised components
     """
+    from sklearn.preprocessing import StandardScaler
+
     col = colours()
     nprint(f"{col['pink']}Normalising:{col['reset']} Components")
 
@@ -128,6 +128,8 @@ def load_single_matrix(matfile: str) -> object:
     sparse_matrix: csc_matrix
        sparse matrix in csc_matrix
     """
+    import scipy.sparse as sps
+
     mat = read_in_matrix(matfile)
     data = mat[:-1, -1]
     rows = np.array(mat[:-1, 0] - 1, dtype=int)

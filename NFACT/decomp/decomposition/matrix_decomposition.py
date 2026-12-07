@@ -1,20 +1,17 @@
 from NFACT.decomp.decomposition.matrix_handling import (
     melodic_incremental_group_pca,
 )
-from NFACT.base.utils import error_and_exit, nprint, Timer
+from NFACT.base.utils import error_and_exit, nprint, Timer, ignore_convergence_warnings
 from NFACT.base.matrix_handling import normalise_components
 from NFACT.config.nfact_config_functions import create_combined_algo_dict
 from NFACT.decomp.decomposition.nmf_runs import nmf_run
-from sklearn.decomposition import FastICA, PCA
 import numpy as np
-from sklearn.utils._testing import ignore_warnings
-from sklearn.exceptions import ConvergenceWarning
 import warnings
 
 warnings.filterwarnings("ignore")
 
 
-@ignore_warnings(category=ConvergenceWarning)
+@ignore_convergence_warnings
 def ica_decomp(
     parameters: dict, pca_matrix: np.ndarray, fdt_matrix: np.ndarray
 ) -> dict:
@@ -37,6 +34,7 @@ def ica_decomp(
         dictionary of grey and white matter
         components
     """
+    from sklearn.decomposition import FastICA
 
     decomp = FastICA(**parameters)
 
@@ -62,6 +60,8 @@ def pca_reduction(n_components: int, fdt_matrix: np.ndarray) -> np.ndarray:
     fdt_matrix: np.array
         connectivity matrix
     """
+    from sklearn.decomposition import PCA
+
     timer = Timer()
     timer.tic()
     pca_matrix = PCA(n_components).fit_transform(fdt_matrix)

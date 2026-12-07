@@ -332,7 +332,7 @@ def nfact_splash() -> str:
     str: splash
     """
     col = colours()
-    return f"""
+    return rf"""
 {col["pink"]} 
  _   _ ______   ___   _____  _____    
 | \ | ||  ___| /   \ /  __ \|_   _|    

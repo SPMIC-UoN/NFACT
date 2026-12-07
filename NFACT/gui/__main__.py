@@ -118,7 +118,7 @@ def nfact_gui_main(arguments_list: Optional[list] = None) -> None:
 
     from NFACT.gui.app import NFACTGuiApp
     from NFACT.gui.gui_args import parse_gui_args
-    
+
     try:
         parsed_dict = parse_gui_args(arguments_list)
         application_instance = NFACTGuiApp(

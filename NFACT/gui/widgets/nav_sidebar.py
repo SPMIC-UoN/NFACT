@@ -131,9 +131,7 @@ class NavSidebar(ttk.Frame):
             )
             accent_bar.grid(row=0, column=0, rowspan=2, sticky="ns", padx=(0, 8))
 
-            title_style = (
-                "NavItemActive.TLabel" if is_selected else "NavItem.TLabel"
-            )
+            title_style = "NavItemActive.TLabel" if is_selected else "NavItem.TLabel"
             title_lbl = ttk.Label(
                 row_container,
                 text=item.title,

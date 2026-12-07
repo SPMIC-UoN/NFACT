@@ -1,6 +1,4 @@
 import numpy as np
-from tqdm import tqdm
-from scipy.sparse.linalg import eigsh
 import os
 from NFACT.base.utils import Timer, error_and_exit, colours, nprint
 from NFACT.base.matrix_handling import load_fdt_matrix, load_single_matrix
@@ -88,6 +86,8 @@ def avg_fdt(list_of_matfiles: list) -> np.ndarray:
     sparse_matrix: np.array
         np.array of sparse matrix.
     """
+    from tqdm import tqdm
+
     sparse_matrix = None
     for matrix in tqdm(list_of_matfiles, colour="magenta", unit=" Per matrix"):
         mat = load_single_matrix(matrix)
@@ -193,6 +193,9 @@ def matrix_migp(
     pca_matrix: np.array
         matrix that has been reduced.
     """
+    from tqdm import tqdm
+    from scipy.linalg import eigh
+    from scipy.sparse.linalg import eigsh
 
     random_idx = np.random.permutation(fdt_matrix.shape[1])
     shuffled_column = fdt_matrix[:, random_idx]
@@ -211,9 +214,14 @@ def matrix_migp(
             intermediary_matrix = demean(pca_matrix)
 
         k_to_compute = min(d_pca, n_dim)
-        _, k_eignvectors = eigsh(
-            intermediary_matrix @ intermediary_matrix.T, k_to_compute
-        )
+        gram_matrix = intermediary_matrix @ intermediary_matrix.T
+        if k_to_compute >= gram_matrix.shape[0]:
+            # ARPACK cannot return every eigenpair. eigsh would fall back to
+            # a dense eigh here anyway (with a RuntimeWarning), so call it
+            # directly: same result, no warning.
+            _, k_eignvectors = eigh(gram_matrix)
+        else:
+            _, k_eignvectors = eigsh(gram_matrix, k_to_compute)
 
         intermediary_matrix = k_eignvectors.T @ intermediary_matrix
 

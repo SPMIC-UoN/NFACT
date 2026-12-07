@@ -2,7 +2,6 @@ from NFACT.base.imagehandling import get_cifti_data, save_volume
 from NFACT.base.utils import colours
 from NFACT.base.matrix_handling import thresholding
 from NFACT.base.filesystem import read_file_to_list
-import nibabel as nib
 from glob import glob
 import numpy as np
 import os
@@ -107,6 +106,8 @@ def create_vol_map(vol_path: str, comp: int, threshold: float) -> np.ndarray:
     np.ndarray: array
         array of merged components
     """
+    import nibabel as nib
+
     vol_data = nib.load(vol_path).get_fdata()
     return merge_components(vol_data, comp, threshold)
 
@@ -157,6 +158,8 @@ def get_group_maps(
     cifti_data: np.ndarray
         cifti_data
     """
+    import nibabel as nib
+
     group = nib.load(group_w).get_fdata()
     group_comp = merge_components(group, comp, threshold)
     cifit_data = process_cifti(group_g, comp)
@@ -273,6 +276,8 @@ def save_volume_wrapper(
     -------
     None
     """
+    import nibabel as nib
+
     if cifti:
         vol_info = get_cifti_data(meta_data_nifit_path)["vol"]
     else:
@@ -292,6 +297,8 @@ def save_gm_surf(darrays: list, file_name: str) -> None:
     file_name: str
         file name
     """
+    import nibabel as nib
+
     nib.GiftiImage(darrays=darrays).to_filename(f"{file_name}.func.gii")
 
 
@@ -342,6 +349,8 @@ def create_darray(gii_data: np.ndarray) -> list:
     list: list object
         list of darrays
     """
+    import nibabel as nib
+
     return [
         nib.gifti.GiftiDataArray(
             data=gii_data, datatype="NIFTI_TYPE_FLOAT32", intent=2001

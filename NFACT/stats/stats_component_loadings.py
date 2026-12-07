@@ -2,11 +2,8 @@ from NFACT.base.imagehandling import imaging_type, get_cifti_data
 from NFACT.base.utils import nprint, colours, error_and_exit
 from NFACT.base.matrix_handling import thresholding
 import numpy as np
-import nibabel as nb
 import os
 import glob
-from tqdm import tqdm
-import pandas as pd
 
 
 class Component_loading:
@@ -64,6 +61,8 @@ class Component_loading:
            white and grey component
            loadings
         """
+        from tqdm import tqdm
+
         self.__load_group_components()
         self.group_white_mean = self.group_white.mean(axis=0)
         self.group_white_std = self.group_white.std(axis=0)
@@ -138,6 +137,8 @@ class Component_loading:
             Array of volume data
             n by component number
         """
+        import nibabel as nb
+
         vol_data = nb.load(vol_path).get_fdata()
         return vol_data.reshape(-1, vol_data.shape[-1])
 
@@ -156,6 +157,8 @@ class Component_loading:
             Array of surface data
             n by component number
         """
+        import nibabel as nb
+
         gifti_img = nb.load(gifti_path)
         return np.column_stack([darray.data for darray in gifti_img.darrays])
 
@@ -310,6 +313,8 @@ def save_components(
     -------
     None
     """
+    import pandas as pd
+
     save_path = os.path.join(file_path, filename)
     if no_csv:
         np.save(f"{save_path}.npy", matrix)

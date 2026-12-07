@@ -3,6 +3,8 @@ import logging
 import sys
 import importlib.metadata
 import re
+import functools
+import warnings
 
 
 class Timer:
@@ -167,3 +169,33 @@ def verbose_help_message(options: object, verbose_message_str: str) -> None:
         f"{col['plum']}NFACT version:{col['reset']} {importlib.metadata.version('NFACT')}"
     )
     exit(0)
+
+
+def ignore_convergence_warnings(func):
+    """
+    Decorator to silence scikit-learn ConvergenceWarnings
+    raised inside the decorated function.
+
+    Equivalent to sklearn's ``ignore_warnings(category=ConvergenceWarning)``
+    but imports scikit-learn only when the function is called, so that
+    importing the decorated module stays fast.
+
+    Parameters
+    ----------
+    func: Callable
+        function to wrap
+
+    Returns
+    -------
+    Callable: wrapped function
+    """
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        from sklearn.exceptions import ConvergenceWarning
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", ConvergenceWarning)
+            return func(*args, **kwargs)
+
+    return wrapper

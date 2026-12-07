@@ -19,9 +19,7 @@ from NFACT.base.matrix_handling import thresholding
 from NFACT.decomp.decomposition.nmf_runs import which_nmf
 import numpy as np
 from multiprocessing import shared_memory
-from joblib import Parallel, delayed
 import os
-import pandas as pd
 import warnings
 
 warnings.filterwarnings("ignore")
@@ -124,6 +122,8 @@ class NMFsso:
             dict of grey and white
             matter output from sso
         """
+        from joblib import Parallel, delayed
+
         self.shared_shape = self.fdt_mat.shape
         self.shared_dtype = self.fdt_mat.dtype
         self.shm = shared_memory.SharedMemory(create=True, size=self.fdt_mat.nbytes)
@@ -250,6 +250,7 @@ def nmf_cluster_stats_csv(cluster_stats: dict, output_dir: str) -> None:
     -------
     None
     """
+    import pandas as pd
 
     cluster_df = pd.DataFrame(cluster_stats)
     cluster_df = cluster_df.replace(np.nan, 0)

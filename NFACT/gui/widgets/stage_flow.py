@@ -185,6 +185,7 @@ class StageFlowBar(tk.Canvas):
         palette = (
             self.theme_manager.get_palette() if self.theme_manager is not None else None
         )
+
         def token(name: str, default: str) -> str:
             return getattr(palette, name) if palette is not None else default
 
