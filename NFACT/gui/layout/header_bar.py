@@ -78,20 +78,9 @@ class HeaderBar(ttk.Frame):
 
         self.columnconfigure(1, weight=1)
 
-        # 1. Branding: Logo Diamond + NFACT + Subtitle
+        # 1. Branding: NFACT + Subtitle
         brand_group = ttk.Frame(self, style=style)
         brand_group.grid(row=0, column=0, sticky="w")
-
-        self.logo_canvas = tk.Canvas(
-            brand_group,
-            width=18,
-            height=18,
-            highlightthickness=0,
-            borderwidth=0,
-            bg="#F7F7F7",
-        )
-        self.logo_canvas.pack(side="left", padx=(0, 6))
-        self._draw_diamond_logo()
 
         self.brand_title = ttk.Label(
             brand_group,
@@ -162,41 +151,6 @@ class HeaderBar(ttk.Frame):
         bottom_sep = ttk.Separator(self, orient="horizontal")
         bottom_sep.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(6, 0))
 
-        if self.theme_manager is not None:
-            self.theme_manager.register_widget(self, self.apply_palette)
-
-    def _draw_diamond_logo(self) -> None:
-        """Draw small diamond brand icon in canvas.
-
-        Parameters
-        ------------
-        None
-
-        Returns
-        --------
-            None: None object
-                Draws diamond polygon.
-        """
-        self.logo_canvas.delete("all")
-        palette = (
-            self.theme_manager.get_palette() if self.theme_manager is not None else None
-        )
-        accent_color = palette.accent_primary if palette is not None else "#2A62A6"
-        bg_surface = palette.bg_surface if palette is not None else "#F7F7F7"
-        self.logo_canvas.configure(bg=bg_surface)
-        self.logo_canvas.create_polygon(
-            9,
-            1,
-            17,
-            9,
-            9,
-            17,
-            1,
-            9,
-            fill=accent_color,
-            outline="",
-        )
-
     def _select_working_directory(self) -> None:
         """Open directory chooser to update application working directory.
 
@@ -263,18 +217,3 @@ class HeaderBar(ttk.Frame):
             "Repository: https://github.com/dhaimand/NFACT"
         )
         messagebox.showinfo("About NFACT GUI", about_text, parent=self)
-
-    def apply_palette(self, palette_tokens: Any) -> None:
-        """Update header canvas icon and colors on theme switch.
-
-        Parameters
-        ------------
-        palette_tokens: Any
-            Color palette tokens object or mapping.
-
-        Returns
-        --------
-            None: None object
-                Redraws logo diamond with new accent.
-        """
-        self._draw_diamond_logo()
