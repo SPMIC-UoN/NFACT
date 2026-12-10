@@ -1,17 +1,15 @@
 # ChangeLog
 
-## 10/12/2026 (nfact_dr)
+## 10/12/2026
 
 ### Bug fixes
-- nfact_dr -a ICA failed for every subject ("unexpected keyword argument 'use_gpu'") since GPU dual regression was added
-- nfact_dr loaded the group white matter components as int32, truncating every value to a whole number. Only ICA dual regression uses them; on a real NMF map 72% of non-zero voxels became 0
-- nfact_dr --gpu ran NNLS in bfloat16 with an absolute stopping tolerance that was never met (always 3000 iterations, ~1% coefficient error). It now runs in float32 with a relative tolerance, matches scipy's NNLS and sends the subject matrix to the GPU in blocks
-- nfact_dr parallel NNLS passed the batch size into the progress-bar label
-- nfact_dr no longer imports torch at start-up
-- nfact_dr -C -G ignored the GPU: cluster jobs were submitted without a GPU request and without --gpu. NMF jobs now ask fsl_sub for a GPU (-c cuda) and run NNLS on it; ICA jobs still run on the CPU
+- nfact_decomp --gpu runs NMF in float32 instead of bfloat16. bfloat16 stopped the fit early (about 70 iterations) and gave less reproducible components (43% vs 57% reproducible across random starts on a 75-component HCP test)
+- nfact_decomp --gpu now honours max_iter and tol from the decomp config (it always used 200 and 1e-4 before)
+- nfact_decomp --gpu defaults to max_iter 1000 (was 200, which float32 multiplicative updates reach before converging). It stops early by tolerance, about 300 iterations at dim 75, and gives more reproducible components (67% vs 57% stable). A decomp config's max_iter still wins
+- nfact_decomp --gpu no longer sets torch's default dtype to bfloat16 for the rest of the process
 
 ### New Features
-- nfact_dr --dim chooses which dimension to regress when the decomp folder holds several. Without it the first files found are used, as before, with a warning when there is more than one dimension. The nfact pipeline passes its decomp dimension; the GUI has a Dimension field
+- Own float32 GPU NMF solver that never forms the full reconstruction, using about a third of the GPU memory torchnmf needs in float32. torchnmf is no longer a dependency; the gpu extra installs torch
 
 ## 07/12/2026
 

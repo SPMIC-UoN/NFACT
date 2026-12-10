@@ -6,14 +6,6 @@ import os
 import warnings
 from NFACT.base.gpu import find_free_gpu_uuid
 
-try:
-    import torch
-    from torchnmf.nmf import NMF as GPU_NMF
-
-    warnings.filterwarnings("ignore", message=".*Attempting to run cuBLAS.*")
-except ImportError:
-    GPU_NMF = None
-
 
 def nmf_gpu_run(
     parameters: dict,
@@ -24,6 +16,10 @@ def nmf_gpu_run(
     """
     Function to run nmf on GPU.
 
+    Runs in float32 (see gpu_nmf.float32_gpu_nmf).
+    Falls back to the CPU (scikit-learn) when no
+    GPU is free.
+
     Parameters
     ----------
     parameters: dict
@@ -31,9 +27,11 @@ def nmf_gpu_run(
     fdt_matrix: np.ndarray
         fdt_matrix to decompose
     W_mat: np.ndarray
-        initialisation matrix for W
+        initialisation matrix for the grey
+        matter (seeds x components)
     H_mat: np.ndarray
-        initialisation matrix for H
+        initialisation matrix for the white
+        matter (components x tract)
 
     Returns
     -------
@@ -41,45 +39,43 @@ def nmf_gpu_run(
         dictionary of grey and white matter
         components
     """
+    import torch
+    from NFACT.decomp.decomposition.gpu_nmf import float32_gpu_nmf
 
-    tensor_dtype = torch.bfloat16
-    torch.cuda.empty_cache()
-    device = torch.device("cuda")
-    torch.set_default_dtype(tensor_dtype)
+    warnings.filterwarnings("ignore", message=".*Attempting to run cuBLAS.*")
     col = colours()
     gpu_uuid = find_free_gpu_uuid()
-    if gpu_uuid:
-        print(f"{col['pink']}Using:{col['reset']} GPU")
-        os.environ["CUDA_VISIBLE_DEVICES"] = gpu_uuid
-        device = torch.device("cuda")
-    else:
+    if not gpu_uuid:
         print(f"{col['red']}Warning: No free GPU found, using CPU{col['reset']}")
         print(f"{col['pink']}Using:{col['reset']} CPU")
         return nmf_decomp(parameters, fdt_matrix, W_mat, H_mat)
+
+    print(f"{col['pink']}Using:{col['reset']} GPU")
+    os.environ["CUDA_VISIBLE_DEVICES"] = gpu_uuid
+    torch.cuda.empty_cache()
     try:
-        fdt_tensor = torch.from_numpy(fdt_matrix).to(tensor_dtype).to(device)
-        nmf_kwargs = {
-            "W": (fdt_matrix.shape[1], parameters["n_components"]),
-            "H": (fdt_matrix.shape[0], parameters["n_components"]),
-            "rank": parameters["n_components"],
-        }
-
-        if W_mat is not None and H_mat is not None:
-            nmf_kwargs["W"] = torch.tensor(H_mat.T, dtype=tensor_dtype, device=device)
-            nmf_kwargs["H"] = torch.tensor(W_mat, dtype=tensor_dtype, device=device)
-
-        model = GPU_NMF(**nmf_kwargs).cuda()
-        model.fit(
-            fdt_tensor,
-            beta=2,
-            alpha=parameters["alpha_W"],
-            l1_ratio=parameters["l1_ratio"],
+        decomposition = float32_gpu_nmf(
+            fdt_matrix,
+            n_components=parameters["n_components"],
+            l1_penalty=parameters["alpha_W"] * parameters["l1_ratio"],
+            l2_penalty=parameters["alpha_W"] * (1 - parameters["l1_ratio"]),
+            max_iter=parameters.get("max_iter", 200),
+            tol=parameters.get("tol", 1e-4),
+            grey_init=W_mat,
+            white_init=H_mat,
+        )
+    except torch.cuda.OutOfMemoryError:
+        matrix_gb = fdt_matrix.shape[0] * fdt_matrix.shape[1] * 4 / 1e9
+        error_and_exit(
+            False,
+            f"GPU ran out of memory. The matrix needs {matrix_gb:.1f} GB in float32 "
+            "on the GPU plus the components. Use a GPU with more memory or run on the CPU.",
         )
     except Exception as e:
         error_and_exit(False, f"Unable to perform GPU NMF due to {e}")
     return {
-        "white_components": model.W.detach().cpu().to(torch.float16).numpy().T,
-        "grey_components": model.H.detach().cpu().to(torch.float16).numpy(),
+        "grey_components": decomposition["grey_components"],
+        "white_components": decomposition["white_components"],
     }
 
 
