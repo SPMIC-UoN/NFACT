@@ -280,8 +280,13 @@ def stage_lines(name: str, stage: dict, col: dict) -> list:
                 lines.append(f"    other folders: {_short_list(info['other_folders'])}")
         lines.extend(_logs_lines(stage["logs"], "  ", col))
     elif name == "nfact_stats":
-        for group in ("component_loadings", "definitions", "statsmaps"):
-            if stage[group]:
+        for group in (
+            "component_loadings",
+            "definitions",
+            "mixture_model",
+            "statsmaps",
+        ):
+            if stage.get(group):
                 lines.append(f"  {col['plum']}{group}:{col['reset']}")
                 lines.extend(f"    {file_line(record)}" for record in stage[group])
         if stage["other"]:

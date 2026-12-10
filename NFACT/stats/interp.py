@@ -1,47 +1,32 @@
 """
-Interpret group components against an atlas.
+Interpret group components with grey and/or white matter atlases.
 
-Each group grey matter component is thresholded, binarised and compared
-to every network/region of an atlas with the Dice coefficient. The atlas
-is resampled into component space first: surfaces by nearest vertex
-(when the resolutions differ), volumes by nearest neighbour onto the
-component voxel grid. The result is saved as a csv of component by
-network Dice scores with the best matching network for each component.
+Components are not thresholded. Instead, following FSL MELODIC:
+
+1. Each grey and white matter component is noise normalised by the
+   residual of the group average matrix (see residual_noise.py), when
+   the matrix is available.
+2. A Gaussian/Gamma mixture model is fitted to each component
+   (see mixture_model.py). The posterior probability of each vertex or
+   voxel belonging to the component is saved as a probability map, with
+   the noise normalised maps and maps thresholded at --mm_thresh.
+3. The composition of each component by the networks of a binary atlas
+   is calculated from these probabilities (see composition.py): the share
+   of the component in each network, its credible interval, the coverage
+   of the network, the enrichment over chance and the probability that
+   each network is the best description of the component.
+
+The atlas is resampled into component space first: surfaces by nearest
+vertex (when the resolutions differ), volumes by nearest neighbour onto the
+component voxel grid.
 """
 
 from NFACT.base.imagehandling import get_cifti_data, imaging_type, rename_seed
-from NFACT.base.matrix_handling import threshold_columns
 from NFACT.base.utils import colours, error_and_exit, nprint
 from NFACT.stats.statsmap import load_grey_part
 import numpy as np
 import os
 import re
-
-
-def calculate_dice(mask_1: np.ndarray, mask_2: np.ndarray) -> float:
-    """
-    Function to calculate the dice
-    score of two binary arrays
-
-    Parameters
-    ----------
-    mask_1: np.ndarray
-        first mask
-    mask_2: np.ndarray
-        second mask
-
-    Returns
-    -------
-    float: float
-        dice score. 0 if both
-        masks are empty
-    """
-    mask_1 = mask_1.astype(bool)
-    mask_2 = mask_2.astype(bool)
-    size_sum = mask_1.sum() + mask_2.sum()
-    if size_sum == 0:
-        return 0.0
-    return float(2 * np.sum(mask_1 & mask_2) / size_sum)
 
 
 def hemisphere(path: str) -> str:
@@ -345,8 +330,9 @@ def component_space(group_grey: list) -> list:
     -------
     list: list object
         list of dicts with hemi (L, R or vol),
-        data (n by components) and for volumes
-        the image whose grid the data is on
+        data (n by components), source (the file
+        it came from) and for volumes the image
+        whose grid the data is on
     """
     import nibabel as nib
 
@@ -357,7 +343,9 @@ def component_space(group_grey: list) -> list:
             cifti = get_cifti_data(path)
             for hemi in ("L", "R"):
                 if cifti[f"{hemi}_surf"] is not None:
-                    parts.append({"hemi": hemi, "data": cifti[f"{hemi}_surf"]})
+                    parts.append(
+                        {"hemi": hemi, "data": cifti[f"{hemi}_surf"], "source": path}
+                    )
             if "vol" in cifti:
                 vol = cifti["vol"]
                 data = vol.get_fdata()
@@ -366,15 +354,23 @@ def component_space(group_grey: list) -> list:
                         "hemi": "vol",
                         "data": data.reshape(-1, data.shape[-1]),
                         "image": vol,
+                        "source": path,
                     }
                 )
         elif img_type == "gifti":
-            parts.append({"hemi": hemisphere(path), "data": load_grey_part(path)})
+            parts.append(
+                {"hemi": hemisphere(path), "data": load_grey_part(path), "source": path}
+            )
         else:
             vol = nib.load(path)
             data = load_grey_part(path)
             parts.append(
-                {"hemi": "vol", "data": data.reshape(-1, data.shape[-1]), "image": vol}
+                {
+                    "hemi": "vol",
+                    "data": data.reshape(-1, data.shape[-1]),
+                    "image": vol,
+                    "source": path,
+                }
             )
     return parts
 
@@ -485,86 +481,6 @@ def network_masks_from_labels(labels: np.ndarray, names: dict) -> dict:
     }
 
 
-def dice_definitions(
-    components: np.ndarray, network_masks: dict, threshold: float
-) -> object:
-    """
-    Function to calculate the dice score
-    of every component with every network.
-
-    Only elements in the seed (non-zero in any
-    component) are used, so image background and
-    medial wall do not count towards the networks.
-    Components are thresholded at
-    mean + threshold * std then binarised.
-
-    Parameters
-    ----------
-    components: np.ndarray
-        n by components array
-    network_masks: dict
-        network name to boolean mask of
-        the n elements. Masks can overlap
-    threshold: float
-        z score threshold. 0 is no thresholding
-
-    Returns
-    -------
-    pd.DataFrame: DataFrame
-        component by network dice scores with the
-        best matching network and its dice score
-    """
-    import pandas as pd
-
-    seed = np.any(components != 0, axis=1)
-    thresholded = threshold_columns(components[seed], threshold) > 0
-    dice = pd.DataFrame(
-        {
-            name: [
-                calculate_dice(thresholded[:, comp], mask[seed])
-                for comp in range(thresholded.shape[1])
-            ]
-            for name, mask in network_masks.items()
-        }
-    )
-    best = dice.idxmax(axis=1).where(dice.max(axis=1) > 0, "")
-    dice.insert(0, "dice", dice.max(axis=1))
-    dice.insert(0, "network", best)
-    dice.insert(0, "component", range(thresholded.shape[1]))
-    return dice
-
-
-def define_components(
-    components: np.ndarray, labels: np.ndarray, names: dict, threshold: float
-) -> object:
-    """
-    Function to calculate the dice score
-    of every component with every network
-    of a label atlas.
-
-    Parameters
-    ----------
-    components: np.ndarray
-        n by components array
-    labels: np.ndarray
-        atlas label for each of the n elements
-    names: dict
-        dict of label value to name. Label 0
-        is treated as unlabelled
-    threshold: float
-        z score threshold. 0 is no thresholding
-
-    Returns
-    -------
-    pd.DataFrame: DataFrame
-        component by network dice scores with the
-        best matching network and its dice score
-    """
-    return dice_definitions(
-        components, network_masks_from_labels(labels, names), threshold
-    )
-
-
 def read_fsl_atlas_xml(path: str) -> dict:
     """
     Function to read label names from an
@@ -666,35 +582,304 @@ def wm_atlas_masks(
     return masks
 
 
-def save_definitions(definitions: object, args: dict, prefix: str, name: str) -> None:
+def normalise_grey(parts: list, noise: list, scale: np.ndarray = None) -> list:
     """
-    Function to save definitions as a csv
+    Function to noise normalise the grey matter
+    parts and get the seed mask of each part.
 
     Parameters
     ----------
-    definitions: pd.DataFrame
-        definitions to save
+    parts: list
+        parts from component_space
+    noise: list
+        noise of each element per part (NaN outside
+        the seed). None if not noise normalising
+    scale: np.ndarray
+        regression standard error scale of each
+        component (ones if None)
+
+    Returns
+    -------
+    list: list object
+        parts with zstat (elements by components)
+        and mask (seed elements) added
+    """
+    if noise is None:
+        seed = [np.any(part["data"] != 0, axis=1) for part in parts]
+        return [
+            {**part, "zstat": np.array(part["data"], dtype=np.float64), "mask": mask}
+            for part, mask in zip(parts, seed, strict=True)
+        ]
+    normalised = []
+    for part, part_noise in zip(parts, noise, strict=True):
+        mask = np.isfinite(part_noise)
+        zstat = np.zeros(part["data"].shape)
+        zstat[mask] = part["data"][mask] / (
+            part_noise[mask, None] * (1.0 if scale is None else scale[None, :])
+        )
+        normalised.append({**part, "zstat": zstat, "mask": mask})
+    return normalised
+
+
+def mixture_model_parts(parts: list, args: dict) -> dict:
+    """
+    Function to fit the mixture model to every
+    grey matter component across all its parts
+    (the whole seed).
+
+    Parameters
+    ----------
+    parts: list
+        parts from normalise_grey
+    args: dict
+        cmdline arguments (algo, mm_thresh)
+
+    Returns
+    -------
+    dict: dictionary
+        parts with probability and thresholded maps
+        added, and the mixture model fits
+    """
+    from NFACT.stats.mixture_model import mixture_model_components
+
+    zstat = np.concatenate([part["zstat"] for part in parts], axis=0)
+    mask = np.concatenate([part["mask"] for part in parts])
+    mixture = mixture_model_components(
+        zstat, mask, args["algo"].upper() == "ICA", args.get("mm_thresh", 0.5)
+    )
+    splits = np.cumsum([part["zstat"].shape[0] for part in parts])[:-1]
+    probability = np.split(mixture["probability"], splits)
+    thresholded = np.split(mixture["thresholded"], splits)
+    return {
+        "parts": [
+            {**part, "probability": prob, "thresholded": thresh}
+            for part, prob, thresh in zip(parts, probability, thresholded, strict=True)
+        ],
+        "fits": mixture["fits"],
+    }
+
+
+def mixture_file_name(source: str, label: str, directory: str) -> str:
+    """
+    Function to name a mixture model output after
+    its component file: G_NMF_dim50_left_seed.func.gii
+    becomes <directory>/G_probmap_NMF_dim50_left_seed
+
+    Parameters
+    ----------
+    source: str
+        component file
+    label: str
+        zstat, probmap or thresh_zstat
+    directory: str
+        output directory
+
+    Returns
+    -------
+    str: string
+        path without the extension
+    """
+    name = re.sub(
+        r"(\.dscalar\.nii|\.func\.gii|\.shape\.gii|\.gii|\.nii\.gz|\.nii)$",
+        "",
+        os.path.basename(source),
+    )
+    name = re.sub(r"^([GW])_", rf"\1_{label}_", name)
+    return os.path.join(directory, name)
+
+
+def cifti_grayordinates(reference: str, parts: list, key: str) -> np.ndarray:
+    """
+    Function to put part maps back into the
+    grayordinate order of a reference cifti
+
+    Parameters
+    ----------
+    reference: str
+        cifti the parts were loaded from
+    parts: list
+        parts of the cifti
+    key: str
+        which map of the parts to use
+
+    Returns
+    -------
+    np.ndarray: array
+        grayordinates by components
+    """
+    import nibabel as nib
+
+    brain_models = nib.load(reference).header.get_axis(1)
+    by_hemi = {part["hemi"]: part[key] for part in parts}
+    n_comps = parts[0][key].shape[1]
+    data = np.zeros((len(brain_models), n_comps))
+    for name, indices, model in brain_models.iter_structures():
+        if name == "CIFTI_STRUCTURE_CORTEX_LEFT" and "L" in by_hemi:
+            data[indices] = by_hemi["L"][model.vertex]
+        elif name == "CIFTI_STRUCTURE_CORTEX_RIGHT" and "R" in by_hemi:
+            data[indices] = by_hemi["R"][model.vertex]
+        elif "vol" in by_hemi and model.volume_mask.any():
+            grid = by_hemi["vol"].reshape(model.volume_shape + (n_comps,))
+            data[indices] = grid[tuple(model.voxel.T)]
+    return data
+
+
+def save_grey_mixture_maps(parts: list, directory: str) -> None:
+    """
+    Function to save the grey matter zstat, probability
+    and thresholded maps in the format of the components
+
+    Parameters
+    ----------
+    parts: list
+        parts from mixture_model_parts
+    directory: str
+        output directory
+
+    Returns
+    -------
+    None
+    """
+    from NFACT.stats.statsmap import save_cifti_map, save_gifti_map, save_nifti_map
+
+    col = colours()
+    sources = list(dict.fromkeys(part["source"] for part in parts))
+    for source in sources:
+        source_parts = [part for part in parts if part["source"] == source]
+        img_type = imaging_type(source)
+        for label, key in (
+            ("zstat", "zstat"),
+            ("probmap", "probability"),
+            ("thresh_zstat", "thresholded"),
+        ):
+            file_name = mixture_file_name(source, label, directory)
+            if img_type == "cifti":
+                save_cifti_map(
+                    source, cifti_grayordinates(source, source_parts, key), file_name
+                )
+            elif img_type == "gifti":
+                save_gifti_map(source, source_parts[0][key], file_name)
+            else:
+                part = source_parts[0]
+                save_nifti_map(
+                    source,
+                    part[key].reshape(part["image"].shape[:3] + (-1,)),
+                    file_name,
+                )
+        nprint(
+            f"{col['pink']}Saved:{col['reset']} mixture model maps of {os.path.basename(source)}"
+        )
+
+
+def part_resels(part: dict, surfaces: dict) -> np.ndarray:
+    """
+    Function to get the resels per element of
+    each component of a part, from the smoothness
+    of its probability map. Surfaces need the
+    component surface mesh.
+
+    Parameters
+    ----------
+    part: dict
+        part with probability and mask
+    surfaces: dict
+        component_L and component_R surface paths
+
+    Returns
+    -------
+    np.ndarray: array
+        resels per element for each component,
+        NaN when the smoothness can not be estimated
+    """
+    from NFACT.stats.composition import load_mesh, surface_resels, volume_resels
+
+    n_comps = part["probability"].shape[1]
+    n_elements = max(int(part["mask"].sum()), 1)
+    if part["hemi"] == "vol":
+        shape = part["image"].shape[:3]
+        mask = part["mask"].reshape(shape)
+        resels = [
+            volume_resels(part["probability"][:, comp].reshape(shape), mask)
+            for comp in range(n_comps)
+        ]
+        return np.array(resels) / n_elements
+    surface = surfaces.get(f"component_{part['hemi']}")
+    if not surface:
+        return np.full(n_comps, np.nan)
+    mesh = load_mesh(surface)
+    error_and_exit(
+        mesh["areas"].size == part["mask"].size,
+        f"{surface} has {mesh['areas'].size} vertices but the components have "
+        f"{part['mask'].size}",
+    )
+    resels = [
+        surface_resels(part["probability"][:, comp], part["mask"], mesh)
+        for comp in range(n_comps)
+    ]
+    return np.array(resels) / n_elements
+
+
+def save_definitions(
+    tables: tuple, args: dict, prefix: str, name: str, fits: list
+) -> None:
+    """
+    Function to save the definitions and composition csvs
+
+    Parameters
+    ----------
+    tables: tuple
+        definitions and composition pd.DataFrames
     args: dict
         cmdline arguments (stats_dir, algo, dim)
     prefix: str
         G or W
     name: str
         name of the atlas
+    fits: list
+        mixture model fits
 
     Returns
     -------
     None
     """
     col = colours()
-    out_file = os.path.join(
-        args["stats_dir"],
-        f"{prefix}_{name}_{args['algo'].upper()}_dim{args['dim']}_definitions.csv",
+    definitions, composition = tables
+    stem = os.path.join(
+        args["stats_dir"], f"{prefix}_{name}_{args['algo'].upper()}_dim{args['dim']}"
     )
-    definitions.to_csv(out_file, index=False)
-    nprint(f"{col['pink']}Saved:{col['reset']} {out_file}")
+    definitions.to_csv(f"{stem}_definitions.csv", index=False)
+    composition.to_csv(f"{stem}_composition.csv", index=False)
+    nprint(f"{col['pink']}Saved:{col['reset']} {stem}_definitions.csv")
+    nprint(f"{col['pink']}Saved:{col['reset']} {stem}_composition.csv")
+    if definitions["effective_size"].isna().all():
+        nprint(
+            f"{col['red']}Credible intervals and probability_best need the smoothness of "
+            f"the components. Give --component_surfaces for surface components{col['reset']}"
+        )
 
 
-def grey_matter_definitions(args: dict) -> None:
+def mixture_directory(args: dict) -> str:
+    """
+    Function to make the mixture model output folder
+
+    Parameters
+    ----------
+    args: dict
+        cmdline arguments (stats_dir)
+
+    Returns
+    -------
+    str: string
+        path to folder
+    """
+    directory = os.path.join(args["stats_dir"], "mixture_model")
+    os.makedirs(directory, exist_ok=True)
+    return directory
+
+
+def grey_matter_definitions(
+    args: dict, parts: list, noise: list, scale: np.ndarray = None
+) -> None:
     """
     Function to define the grey matter
     components by a grey matter atlas
@@ -704,36 +889,150 @@ def grey_matter_definitions(args: dict) -> None:
     args: dict
         cmdline dictionary
         arguments
+    parts: list
+        grey matter parts from component_space
+    noise: list
+        noise of each part, or None
 
     Returns
     -------
     None
     """
+    from NFACT.stats.composition import composition_tables
+
     col = colours()
-    error_and_exit(args["group_grey"], "Unable to find group grey matter components")
     surfaces = {}
     for key in ("atlas_surfaces", "component_surfaces"):
         if args.get(key):
             surfaces[f"{key.split('_')[0]}_L"] = args[key][0]
             surfaces[f"{key.split('_')[0]}_R"] = args[key][1]
 
+    nprint(f"{col['pink']}Mixture modelling:{col['reset']} Grey matter components")
+    mixture = mixture_model_parts(normalise_grey(parts, noise, scale), args)
+    save_grey_mixture_maps(mixture["parts"], mixture_directory(args))
+
     nprint(f"{col['pink']}Loading:{col['reset']} Grey matter atlas")
     atlas = load_atlas(args["atlas"], args.get("labels"))
-    nprint(f"{col['pink']}Loading:{col['reset']} Group grey matter components")
-    parts = parts_covered_by_atlas(component_space(args["group_grey"]), atlas)
-    components = np.concatenate([part["data"] for part in parts], axis=0)
-    labels = atlas_in_component_space(parts, atlas, surfaces)
-
-    nprint(f"{col['pink']}Calculating:{col['reset']} Grey matter Dice scores")
-    definitions = define_components(
-        components, labels, atlas["names"], args["threshold"]
+    covered = parts_covered_by_atlas(mixture["parts"], atlas)
+    labels = atlas_in_component_space(covered, atlas, surfaces)
+    in_seed = np.concatenate([part["mask"] for part in covered])
+    probability = np.concatenate([part["probability"] for part in covered])[in_seed]
+    zstat = np.concatenate([part["zstat"] for part in covered])[in_seed]
+    resels = np.concatenate(
+        [
+            np.repeat(part_resels(part, surfaces)[None, :], part["mask"].size, axis=0)
+            for part in covered
+        ]
+    )[in_seed]
+    masks = {
+        name: mask[in_seed]
+        for name, mask in network_masks_from_labels(labels, atlas["names"]).items()
+    }
+    nprint(f"{col['pink']}Calculating:{col['reset']} Grey matter composition")
+    tables = composition_tables(
+        probability,
+        zstat,
+        masks,
+        resels,
+        mixture["fits"],
+        args.get("mm_thresh", 0.5),
+        args.get("label_by", "cosine"),
+        args["algo"].upper() == "ICA",
     )
-    save_definitions(definitions, args, "G", args.get("name") or "atlas")
+    save_definitions(tables, args, "G", args.get("name") or "atlas", mixture["fits"])
 
 
-def white_matter_definitions(args: dict) -> None:
+def white_matter_definitions(
+    args: dict, white: object, noise: np.ndarray, scale: np.ndarray = None
+) -> None:
     """
     Function to define the white matter
+    components by a white matter atlas
+
+    Parameters
+    ----------
+    args: dict
+        cmdline dictionary
+        arguments
+    white: nib.Nifti1Image
+        white matter components
+    noise: np.ndarray
+        noise of each voxel (NaN outside the
+        tract space), or None
+
+    Returns
+    -------
+    None
+    """
+    from NFACT.base.imagehandling import save_volume
+    from NFACT.stats.composition import composition_tables, volume_resels
+    from NFACT.stats.mixture_model import mixture_model_components
+
+    col = colours()
+    data = white.get_fdata()
+    shape = data.shape[:3]
+    components = data.reshape(-1, data.shape[-1])
+    if noise is None:
+        mask = np.any(components != 0, axis=1)
+        zstat = components
+    else:
+        mask = np.isfinite(noise)
+        zstat = np.zeros(components.shape)
+        zstat[mask] = components[mask] / (
+            noise[mask, None] * (1.0 if scale is None else scale[None, :])
+        )
+
+    nprint(f"{col['pink']}Mixture modelling:{col['reset']} White matter components")
+    mixture = mixture_model_components(
+        zstat, mask, args["algo"].upper() == "ICA", args.get("mm_thresh", 0.5)
+    )
+    directory = mixture_directory(args)
+    for label, maps in (
+        ("zstat", zstat),
+        ("probmap", mixture["probability"]),
+        ("thresh_zstat", mixture["thresholded"]),
+    ):
+        save_volume(
+            white,
+            maps.reshape(shape + (-1,)),
+            f"{mixture_file_name(args['group_white'], label, directory)}.nii.gz",
+        )
+    nprint(f"{col['pink']}Saved:{col['reset']} white matter mixture model maps")
+
+    nprint(f"{col['pink']}Loading:{col['reset']} White matter atlas")
+    names = read_label_file(args["wm_labels"]) if args.get("wm_labels") else {}
+    masks = wm_atlas_masks(
+        args["wm_atlas"], names, white, args.get("wm_prob_threshold", 25)
+    )
+    mask_grid = mask.reshape(shape)
+    resels = np.array(
+        [
+            volume_resels(mixture["probability"][:, comp].reshape(shape), mask_grid)
+            for comp in range(components.shape[1])
+        ]
+    ) / max(int(mask.sum()), 1)
+
+    nprint(f"{col['pink']}Calculating:{col['reset']} White matter composition")
+    tables = composition_tables(
+        mixture["probability"][mask],
+        zstat[mask],
+        {name: network[mask] for name, network in masks.items()},
+        np.repeat(resels[None, :], int(mask.sum()), axis=0),
+        mixture["fits"],
+        args.get("mm_thresh", 0.5),
+        args.get("label_by", "cosine"),
+        args["algo"].upper() == "ICA",
+    )
+    save_definitions(
+        tables, args, "W", args.get("wm_name") or "wm_atlas", mixture["fits"]
+    )
+
+
+def interp_main(args: dict) -> None:
+    """
+    Main interp function. Noise normalises and mixture
+    models the group components, then defines grey matter
+    components by a grey matter atlas and/or white matter
     components by a white matter atlas
 
     Parameters
@@ -747,49 +1046,40 @@ def white_matter_definitions(args: dict) -> None:
     None
     """
     import nibabel as nib
+    from NFACT.base.setup import process_input_imgs
+    from NFACT.stats.residual_noise import decomp_log_arguments, noise_normalise
 
     col = colours()
-    error_and_exit(
-        args.get("group_white") and os.path.exists(args["group_white"]),
-        "Unable to find group white matter components",
-    )
-    nprint(f"{col['pink']}Loading:{col['reset']} Group white matter components")
-    white = nib.load(args["group_white"])
-    data = white.get_fdata()
-    components = data.reshape(-1, data.shape[-1])
-
-    nprint(f"{col['pink']}Loading:{col['reset']} White matter atlas")
-    names = read_label_file(args["wm_labels"]) if args.get("wm_labels") else {}
-    masks = wm_atlas_masks(
-        args["wm_atlas"], names, white, args.get("wm_prob_threshold", 25)
-    )
-
-    nprint(f"{col['pink']}Calculating:{col['reset']} White matter Dice scores")
-    definitions = dice_definitions(components, masks, args["threshold"])
-    save_definitions(definitions, args, "W", args.get("wm_name") or "wm_atlas")
-
-
-def interp_main(args: dict) -> None:
-    """
-    Main interp function. Defines grey matter
-    components by a grey matter atlas and/or
-    white matter components by a white matter atlas
-
-    Parameters
-    ----------
-    args: dict
-        cmdline dictionary
-        arguments
-
-    Returns
-    -------
-    None
-    """
     error_and_exit(
         args.get("atlas") or args.get("wm_atlas"),
         "Please provide a grey matter (--atlas) and/or white matter (--wm_atlas) atlas",
     )
+    for key in ("seeds", "roi"):
+        if args.get(key):
+            args[key] = process_input_imgs(args[key])
+    has_grey = bool(args.get("group_grey"))
+    has_white = bool(args.get("group_white")) and os.path.exists(args["group_white"])
+    error_and_exit(
+        has_grey or not args.get("atlas"),
+        "Unable to find group grey matter components",
+    )
+    error_and_exit(
+        has_white or not args.get("wm_atlas"),
+        "Unable to find group white matter components",
+    )
+    nprint(f"{col['pink']}Loading:{col['reset']} Group components")
+    parts = component_space(args["group_grey"]) if has_grey else None
+    white = nib.load(args["group_white"]) if has_white else None
+    noise = None
+    if parts is not None and args.get("nfact_decomp_dir"):
+        log_arguments = decomp_log_arguments(
+            args["nfact_decomp_dir"], args["algo"], args["dim"]
+        )
+        noise = noise_normalise(parts, white, args, log_arguments)
+    noise = noise or {}
     if args.get("atlas"):
-        grey_matter_definitions(args)
+        grey_matter_definitions(args, parts, noise.get("grey"), noise.get("grey_scale"))
     if args.get("wm_atlas"):
-        white_matter_definitions(args)
+        white_matter_definitions(
+            args, white, noise.get("white"), noise.get("white_scale")
+        )

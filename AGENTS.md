@@ -51,7 +51,7 @@ nfact_config ─► nfact_pp ─► nfact_decomp ─► nfact_Qc ─► nfact_dr
 | `nfact_dr` | Dual regression of group components to subjects | `-l`, `-o`, `-s`, `-r`, `-d <nfact_decomp folder>`, `-a`, `-D` CIFTI | `<-o>/nfact_dr/<ALGO>/` |
 | `nfact_stats loadings` | Subject-to-group similarity per component | `-n <nfact_decomp folder>`, `-l <dr subject list>`, `-o`, `-d`, `-a` | `<-o>/nfact_stats/{G,W}_component_loadings.csv` |
 | `nfact_stats statsmap` | Merge chosen components into one network map, group and per subject | `-n`, `-o`, `-d`, `-a`, `-c` components, `-m` name, `-G` group only | `<-o>/nfact_stats/` |
-| `nfact_stats interp` | Name components by Dice overlap with grey matter (`-A`) and/or white matter (`-W`) atlases | `-n`, `-o`, `-d`, `-a`, `-A` atlas, `-L` labels, `-W` WM atlas, `--wm_labels` FSL XML | `<-o>/nfact_stats/{G,W}_<name>_<ALGO>_dim<N>_definitions.csv` |
+| `nfact_stats interp` | Mixture model the components (MELODIC style) and name them by grey matter (`-A`) and/or white matter (`-W`) atlas networks, with their composition | `-n`, `-o`, `-d`, `-a`, `-A` atlas, `-L` labels, `--component_surfaces`, `-W` WM atlas, `--wm_labels` FSL XML | `<-o>/nfact_stats/{G,W}_<name>_<ALGO>_dim<N>_{definitions,composition}.csv`, `<-o>/nfact_stats/mixture_model/` |
 | `nfact_inspect` | Describe outputs (read-only) | folder or file, `--json` | nothing |
 | `nfact_gui` | Desktop GUI that builds and runs the commands above | none | none |
 
@@ -112,7 +112,12 @@ A subject list is a text file with one absolute subject folder per line. Create 
 ## Thresholds and data conventions
 
 - `nfact_decomp -t <z>` z-thresholds components to remove noise. The default is 0, which means no thresholding.
-- `nfact_stats statsmap` and `interp` z-score **each component separately** within the seed or tract space, then keep z > `-t` (default 2). `-t 0` turns this off.
+- `nfact_stats statsmap` z-scores **each component separately** within the seed or tract space, then keeps z > `-t` (default 2). `-t 0` turns this off.
+- `nfact_stats interp` does not threshold. It noise normalises each component by the residual of `group_averages/average_matrix2.npy` (skipped with a warning if the matrix is missing), fits a Gaussian/Gamma mixture model per component as FSL MELODIC does, and uses the posterior probabilities.
+  - Components are named by `--label_by cosine` (default: P × zstat against each network mask) or `correlation` (zstat against each mask, as fslcc). `score` and the per-network columns of `_definitions.csv` hold that score; `_composition.csv` has both. `cross_check_network` is the best network by the other score; a mismatch flags an uncertain label.
+  - `containment` is the share of a component in a network, `coverage` the share of the network it covers, `enrichment` containment over chance (1). Do not name components by containment: it favours large networks.
+  - `probability_best` (Bayesian bootstrap) and the `containment_lower`/`containment_upper` interval need the components' smoothness. Surfaces need `--component_surfaces`; without it these columns are empty.
+  - The mixture model expects sparse components. Run `nfact_decomp` with `-t 0` (the default) before `interp`.
 - `interp` probabilistic WM atlases are binarised at `--wm_prob_threshold` (default 25). FSL probabilistic atlases store percentages.
 - FSL atlas XML: in label atlases `index` is the voxel value; in probabilistic atlases `index` is the volume.
 - **CIFTI-2 only.** nibabel cannot read CIFTI-1 files, and `nfact_inspect` flags them. Convert with:

@@ -1,5 +1,6 @@
 """
-Unit tests for nfact_stats interp (defining components by atlas Dice overlap).
+Unit tests for nfact_stats interp (mixture modelling components and
+defining them by their composition of atlas networks).
 """
 
 from pathlib import Path
@@ -10,8 +11,6 @@ import pandas as pd
 import pytest
 
 from NFACT.stats.interp import (
-    calculate_dice,
-    define_components,
     interp_main,
     nearest_vertex_resample,
     resample_volume_labels,
@@ -19,29 +18,46 @@ from NFACT.stats.interp import (
 from NFACT.stats.nfactstats import process_nfactstats_args
 from NFACT.stats.stats_args import nfact_stats_modules
 
-N_VERTS = 20
+N_VERTS = 100
 N_COMPS = 3
 VOL_SHAPE = (4, 4, 4)
 NETWORKS = {0: "???", 1: "NetA", 2: "NetB"}
+DEFINITION_COLUMNS = [
+    "component",
+    "network",
+    "label_by",
+    "score",
+    "probability_best",
+    "runner_up",
+    "runner_up_score",
+    "cross_check_network",
+    "containment",
+    "coverage",
+    "enrichment",
+    "size",
+    "active_elements",
+    "effective_size",
+    "mixture_model",
+]
 
 
-def test_calculate_dice() -> None:
+def _containment(composition_csv: Path) -> pd.DataFrame:
     """
-    Function to test dice on overlapping, identical and empty masks.
+    Function to get the containment of every component
+    (rows) in every network (columns).
 
     Parameters
     ----------
-    None
+    composition_csv: Path
+        path to a _composition.csv
 
     Returns
     -------
-    None
+    pd.DataFrame: dataframe
+        components by networks containment
     """
-    first = np.array([1, 1, 0, 0])
-    second = np.array([1, 0, 1, 0])
-    assert calculate_dice(first, second) == pytest.approx(0.5)
-    assert calculate_dice(first, first) == 1.0
-    assert calculate_dice(np.zeros(4), np.zeros(4)) == 0.0
+    composition = pd.read_csv(composition_csv)
+    return composition.pivot(index="component", columns="network", values="containment")
 
 
 def test_nearest_vertex_resample() -> None:
@@ -87,32 +103,6 @@ def test_resample_volume_labels() -> None:
     assert np.array_equal(resample_volume_labels(atlas, atlas), fine)
 
 
-def test_define_components_thresholds_within_seed() -> None:
-    """
-    Function to test the threshold is calculated within the seed
-    (non-zero elements) and dice ignores elements outside the seed.
-
-    Parameters
-    ----------
-    None
-
-    Returns
-    -------
-    None
-    """
-    seed_values = np.array([1.0, 1.0, 1.0, 1.0, 10.0, 10.0])
-    background = np.zeros(100)
-    components = np.concatenate([seed_values, background])[:, None]
-    labels = np.concatenate([[1, 1, 1, 1, 2, 2], np.full(100, 2)])
-    definitions = define_components(components, labels, {1: "Low", 2: "High"}, 1)
-    # Threshold (mean + std of seed values) keeps only the two 10s, which are
-    # exactly network High within the seed. Background labelled High is ignored.
-    assert definitions.loc[0, "network"] == "High"
-    assert definitions.loc[0, "High"] == pytest.approx(1.0)
-    assert definitions.loc[0, "Low"] == 0.0
-    assert list(definitions.columns[:3]) == ["component", "network", "dice"]
-
-
 def _surface(path: Path, coords: np.ndarray) -> str:
     """
     Function to save a surf.gii
@@ -144,8 +134,10 @@ def _surface(path: Path, coords: np.ndarray) -> str:
 def _expected_components() -> dict:
     """
     Function to make components that match the
-    synthetic atlas: comp 0 is NetA, comp 1 is NetB and
-    comp 2 is only the left hemisphere part of NetA.
+    synthetic atlas: comp 0 is in NetA, comp 1 in NetB and
+    comp 2 is only the left hemisphere part of NetA. Signal
+    elements are 5 to 8, the background 0.001 to 0.2. Each
+    component is about 10% signal, as real components are sparse.
 
     Parameters
     ----------
@@ -156,15 +148,22 @@ def _expected_components() -> dict:
     dict: dictionary
         L, R (vertices, comps) and vol (x, y, z, comps)
     """
-    surf = np.zeros((N_VERTS, N_COMPS))
-    surf[:10, 0] = 1.0
-    surf[10:, 1] = 1.0
-    left = surf.copy()
-    left[:10, 2] = 1.0
-    vol = np.zeros(VOL_SHAPE + (N_COMPS,))
-    vol[:2, ..., 0] = 1.0
-    vol[2:, ..., 1] = 1.0
-    return {"L": left, "R": surf, "vol": vol}
+    rng = np.random.default_rng(1)
+    signal = np.zeros((2 * N_VERTS + int(np.prod(VOL_SHAPE)), N_COMPS), dtype=bool)
+    left, right, vol = np.split(signal, [N_VERTS, 2 * N_VERTS])
+    left[:10, 0] = right[:10, 0] = True
+    left[10:20, 1] = right[10:20, 1] = True
+    left[:10, 2] = True
+    vol_signal = vol.reshape(VOL_SHAPE + (N_COMPS,))
+    vol_signal[:2, :2, :2, 0] = True
+    vol_signal[2:, :2, :2, 1] = True
+    values = np.where(
+        signal,
+        rng.uniform(5.0, 8.0, signal.shape),
+        rng.uniform(0.001, 0.2, signal.shape),
+    )
+    left, right, vol = np.split(values, [N_VERTS, 2 * N_VERTS])
+    return {"L": left, "R": right, "vol": vol.reshape(VOL_SHAPE + (N_COMPS,))}
 
 
 def _atlas_surface_labels() -> np.ndarray:
@@ -372,11 +371,15 @@ def _write_gifti_nifti_atlas(directory: Path) -> dict:
     return {"atlas": paths, "labels": str(csv)}
 
 
-@pytest.mark.parametrize("formats", ["cifti", "gifti_nifti"])
-def test_interp_main(tmp_path: Path, formats: str) -> None:
+@pytest.mark.parametrize(
+    "formats, label_by",
+    [("cifti", "cosine"), ("gifti_nifti", "cosine"), ("cifti", "correlation")],
+)
+def test_interp_main(tmp_path: Path, formats: str, label_by: str) -> None:
     """
     Function to test interp end to end: atlas at a higher resolution
-    than the components (surfaces and volume), CIFTI and GIFTI/NIfTI inputs.
+    than the components (surfaces and volume), CIFTI and GIFTI/NIfTI inputs,
+    labelled by cosine or correlation.
 
     Parameters
     ----------
@@ -385,6 +388,8 @@ def test_interp_main(tmp_path: Path, formats: str) -> None:
     formats: str
         cifti (dscalar components, dlabel atlas) or gifti_nifti
         (func.gii + nifti components, label.gii + nifti atlas + csv)
+    label_by: str
+        cosine or correlation
 
     Returns
     -------
@@ -407,20 +412,37 @@ def test_interp_main(tmp_path: Path, formats: str) -> None:
             "stats_dir": str(stats_dir),
             "algo": "nmf",
             "dim": "3",
-            "threshold": 0,
             "name": "test",
+            "label_by": label_by,
             **atlas,
             **_surfaces(tmp_path),
         }
     )
     definitions = pd.read_csv(stats_dir / "G_test_NMF_dim3_definitions.csv")
-    assert list(definitions.columns) == ["component", "network", "dice", "NetA", "NetB"]
+    assert set(definitions["label_by"]) == {label_by}
+    assert list(definitions.columns) == DEFINITION_COLUMNS + ["NetA", "NetB"]
     assert list(definitions["network"]) == ["NetA", "NetB", "NetA"]
-    assert definitions.loc[0, "NetA"] == pytest.approx(1.0)
-    assert definitions.loc[1, "NetB"] == pytest.approx(1.0)
-    # comp 2 is the 10 left vertices of NetA (10 L + 10 R + 32 voxels)
-    assert definitions.loc[2, "NetA"] == pytest.approx(2 * 10 / (10 + 52))
-    assert definitions.loc[2, "NetB"] == 0.0
+    assert list(definitions["cross_check_network"]) == ["NetA", "NetB", "NetA"]
+    assert (definitions["score"] > definitions["runner_up_score"]).all()
+    # all of each component's signal is in its network, including comp 2
+    # which only has the left hemisphere part of NetA
+    contained = _containment(stats_dir / "G_test_NMF_dim3_composition.csv")
+    assert contained.loc[0, "NetA"] > 0.95
+    assert contained.loc[1, "NetB"] > 0.95
+    assert contained.loc[2, "NetA"] > 0.95
+    assert contained.loc[2, "NetB"] < 0.05
+    # comp 0 is 10 L + 10 R vertices + 8 voxels, comp 2 the 10 L vertices
+    assert definitions.loc[0, "active_elements"] == 28
+    assert definitions.loc[2, "active_elements"] == 10
+    assert set(definitions["mixture_model"]) <= {"GGM", "GMM"}
+    assert definitions["probability_best"].notna().all()
+    composition = pd.read_csv(stats_dir / "G_test_NMF_dim3_composition.csv")
+    assert len(composition) == N_COMPS * 2
+    assert (composition["containment_lower"] <= composition["containment"]).all()
+    assert (composition["containment"] <= composition["containment_upper"]).all()
+    mixture_maps = sorted(path.name for path in (stats_dir / "mixture_model").iterdir())
+    assert len(mixture_maps) == 3 * len(group_grey)
+    assert any(name.startswith("G_probmap_NMF_dim3") for name in mixture_maps)
 
 
 def test_interp_needs_surfaces_when_resolutions_differ(tmp_path: Path) -> None:
@@ -444,7 +466,6 @@ def test_interp_needs_surfaces_when_resolutions_differ(tmp_path: Path) -> None:
                 "stats_dir": str(tmp_path),
                 "algo": "NMF",
                 "dim": "3",
-                "threshold": 0,
                 "name": "test",
                 "atlas": _write_dlabel_atlas(tmp_path),
             }
@@ -494,7 +515,9 @@ def test_interp_cli_args(tmp_path: Path) -> None:
     )
     assert args["atlas"] == ["atlas.dlabel.nii"]
     assert args["atlas_surfaces"] == ["L.surf.gii", "R.surf.gii"]
-    assert args["threshold"] == 2
+    assert args["mm_thresh"] == 0.5
+    assert args["label_by"] == "cosine"
+    assert "threshold" not in args
     processed = process_nfactstats_args(args)
     # a lower case --algo must still find the upper case NFACT file names
     assert processed["algo"] == "NMF"
@@ -557,21 +580,19 @@ def _freesurfer_named_atlas(directory: Path, gifti_atlas: dict) -> dict:
     return {"atlas": paths, "labels": gifti_atlas["labels"]}
 
 
-# comp 2 is the 10 left NetA vertices. Its NetA dice depends on which parts
-# are scored: NetA has 10 L + 10 R vertices and 32 voxels.
-SURFACES_ONLY = 2 * 10 / (10 + 20)
-LEFT_ONLY = 2 * 10 / (10 + 10)
+# comp 2 is the 10 left NetA vertices. Whether it has signal in the
+# scored parts depends on which parts the atlas and components share.
 COVERAGE_CASES = {
-    "surface comps, surface atlas": ("surf", "surf", SURFACES_ONLY),
-    "volume comps, volume atlas": ("vol", "vol", 0.0),
-    "surface+volume comps, surface atlas": ("surf_vol", "surf", SURFACES_ONLY),
-    "surface+volume comps, volume atlas": ("surf_vol", "vol", 0.0),
-    "cifti comps, surface atlas": ("cifti", "surf", SURFACES_ONLY),
-    "cifti comps, volume-only dlabel": ("cifti", "vol_dlabel", 0.0),
-    "volume comps, volume-only dlabel": ("vol", "vol_dlabel", 0.0),
-    "left comps, L/R atlas": ("left", "surf", LEFT_ONLY),
-    "L/R comps, left atlas": ("surf", "left", LEFT_ONLY),
-    "surface comps, lh/rh named atlas": ("surf", "lh_rh", SURFACES_ONLY),
+    "surface comps, surface atlas": ("surf", "surf", True),
+    "volume comps, volume atlas": ("vol", "vol", False),
+    "surface+volume comps, surface atlas": ("surf_vol", "surf", True),
+    "surface+volume comps, volume atlas": ("surf_vol", "vol", False),
+    "cifti comps, surface atlas": ("cifti", "surf", True),
+    "cifti comps, volume-only dlabel": ("cifti", "vol_dlabel", False),
+    "volume comps, volume-only dlabel": ("vol", "vol_dlabel", False),
+    "left comps, L/R atlas": ("left", "surf", True),
+    "L/R comps, left atlas": ("surf", "left", True),
+    "surface comps, lh/rh named atlas": ("surf", "lh_rh", True),
 }
 
 
@@ -593,7 +614,7 @@ def test_interp_surface_or_volume_only(tmp_path: Path, case: str) -> None:
     -------
     None
     """
-    comp_type, atlas_type, expected_comp2 = COVERAGE_CASES[case]
+    comp_type, atlas_type, comp2_scored = COVERAGE_CASES[case]
     comp_dir = tmp_path / "components"
     comp_dir.mkdir()
     gifti_nifti = _write_gifti_nifti_components(comp_dir)
@@ -624,24 +645,27 @@ def test_interp_surface_or_volume_only(tmp_path: Path, case: str) -> None:
             "stats_dir": str(tmp_path),
             "algo": "NMF",
             "dim": "3",
-            "threshold": 0,
             "name": "test",
             **atlas,
             **_surfaces(tmp_path),
         }
     )
     definitions = pd.read_csv(tmp_path / "G_test_NMF_dim3_definitions.csv")
-    assert list(definitions.columns) == ["component", "network", "dice", "NetA", "NetB"]
+    contained = _containment(tmp_path / "G_test_NMF_dim3_composition.csv")
+    assert list(definitions.columns) == DEFINITION_COLUMNS + ["NetA", "NetB"]
     assert definitions.loc[0, "network"] == "NetA"
-    assert definitions.loc[0, "NetA"] == pytest.approx(1.0)
-    assert definitions.loc[0, "NetB"] == 0.0
+    assert contained.loc[0, "NetA"] > 0.95
+    assert contained.loc[0, "NetB"] < 0.05
     if comp_type != "left" and atlas_type != "left":
         assert definitions.loc[1, "network"] == "NetB"
-        assert definitions.loc[1, "NetB"] == pytest.approx(1.0)
-    assert definitions.loc[2, "NetA"] == pytest.approx(expected_comp2)
-    if expected_comp2 == 0:
-        # comp 2 has nothing in the scored parts, so no network
-        assert pd.isna(definitions.loc[2, "network"])
+        assert contained.loc[1, "NetB"] > 0.95
+    if comp2_scored:
+        assert definitions.loc[2, "network"] == "NetA"
+        assert contained.loc[2, "NetA"] > 0.95
+    else:
+        # comp 2 has only background in the scored parts, so it is
+        # not confidently in NetA (NetA is half of the volume)
+        assert not contained.loc[2, "NetA"] >= 0.9
 
 
 def test_interp_exits_when_atlas_covers_nothing(tmp_path: Path) -> None:
@@ -668,7 +692,6 @@ def test_interp_exits_when_atlas_covers_nothing(tmp_path: Path) -> None:
                 "stats_dir": str(tmp_path),
                 "algo": "NMF",
                 "dim": "3",
-                "threshold": 0,
                 "name": "test",
                 "atlas": gifti_atlas["atlas"][2:],
                 "labels": gifti_atlas["labels"],
@@ -686,10 +709,11 @@ ATLAS_AFFINE = np.array(
 
 def _write_wm_components(directory: Path) -> str:
     """
-    Function to write white matter components: comp 0 is the
-    first two x slices (tract A), comp 1 the last two (tract B)
-    and comp 2 a single slice of tract A. One corner voxel is
-    outside the tract space (zero in every component).
+    Function to write white matter components: comp 0 is a corner
+    of the first two x slices (tract A), comp 1 of the last two
+    (tract B) and comp 2 of a single slice of tract A (signal 5 to 8, background
+    0.001 to 0.2). One corner voxel is outside the tract space (zero
+    in every component).
 
     Parameters
     ----------
@@ -701,10 +725,16 @@ def _write_wm_components(directory: Path) -> str:
     str: string
         path to W components
     """
-    comps = np.zeros(VOL_SHAPE + (N_COMPS,))
-    comps[:2, ..., 0] = 1.0
-    comps[2:, ..., 1] = 1.0
-    comps[0, ..., 2] = 1.0
+    rng = np.random.default_rng(2)
+    signal = np.zeros(VOL_SHAPE + (N_COMPS,), dtype=bool)
+    signal[:2, :2, :2, 0] = True
+    signal[2:, :2, :2, 1] = True
+    signal[0, :2, :2, 2] = True
+    comps = np.where(
+        signal,
+        rng.uniform(5.0, 8.0, signal.shape),
+        rng.uniform(0.001, 0.2, signal.shape),
+    )
     comps[3, 3, 3, :] = 0.0
     path = directory / "W_NMF_dim3.nii.gz"
     nb.save(nb.Nifti1Image(comps, WM_AFFINE), str(path))
@@ -826,7 +856,6 @@ def test_interp_white_matter(tmp_path: Path, atlas_kind: str) -> None:
             "stats_dir": str(tmp_path),
             "algo": "nmf",
             "dim": "3",
-            "threshold": 0,
             "wm_atlas": str(atlas_path),
             "wm_labels": xml,
             "wm_prob_threshold": 25,
@@ -834,21 +863,18 @@ def test_interp_white_matter(tmp_path: Path, atlas_kind: str) -> None:
         }
     )
     definitions = pd.read_csv(tmp_path / "W_tracts_NMF_dim3_definitions.csv")
-    assert list(definitions.columns) == [
-        "component",
-        "network",
-        "dice",
-        "Tract A",
-        "Tract B",
-    ]
+    assert list(definitions.columns) == DEFINITION_COLUMNS + ["Tract A", "Tract B"]
     assert list(definitions["network"]) == ["Tract A", "Tract B", "Tract A"]
-    assert definitions.loc[0, "Tract A"] == pytest.approx(1.0)
-    # comp 1 is tract B minus the corner voxel outside the tract space,
-    # which is ignored, so it still matches tract B exactly
-    assert definitions.loc[1, "Tract B"] == pytest.approx(1.0)
-    # comp 2 is one of the two x slices of tract A (16 of 32 voxels)
-    assert definitions.loc[2, "Tract A"] == pytest.approx(2 * 16 / (16 + 32))
-    assert definitions.loc[0, "Tract B"] == 0.0
+    contained = _containment(tmp_path / "W_tracts_NMF_dim3_composition.csv")
+    assert contained.loc[0, "Tract A"] > 0.95
+    assert contained.loc[1, "Tract B"] > 0.95
+    assert contained.loc[2, "Tract A"] > 0.95
+    assert contained.loc[0, "Tract B"] < 0.05
+    # comp 0 is 8 of the 32 tract A voxels, comp 2 is 4
+    assert definitions.loc[0, "coverage"] == pytest.approx(0.25, abs=0.05)
+    assert definitions.loc[2, "coverage"] == pytest.approx(0.125, abs=0.05)
+    assert definitions.loc[1, "active_elements"] == 8
+    assert (tmp_path / "mixture_model" / "W_probmap_NMF_dim3.nii.gz").exists()
     assert not (tmp_path / "G_atlas_NMF_dim3_definitions.csv").exists()
 
 
@@ -881,7 +907,6 @@ def test_interp_grey_and_white_matter_together(tmp_path: Path) -> None:
         "stats_dir": str(tmp_path),
         "algo": "NMF",
         "dim": "3",
-        "threshold": 0,
         "name": "cole",
         **gifti_atlas,
         **_surfaces(tmp_path),

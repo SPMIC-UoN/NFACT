@@ -532,8 +532,9 @@ def inspect_stats(directory: str) -> dict:
 
     Returns
     -------
-    dict: component loadings, interp definitions,
-          stats maps and other files
+    dict: component loadings, interp definitions and
+          composition, mixture model maps, stats maps
+          and other files
     """
     report = {
         "stage": "nfact_stats",
@@ -541,19 +542,28 @@ def inspect_stats(directory: str) -> dict:
         "component_loadings": [],
         "definitions": [],
         "statsmaps": [],
+        "mixture_model": [],
         "other": [],
     }
     for name in list_files(directory):
         path = os.path.join(directory, name)
         if name.endswith("component_loadings.csv"):
             report["component_loadings"].append(describe_file(path))
-        elif name.endswith("_definitions.csv"):
+        elif name.endswith(("_definitions.csv", "_composition.csv")):
             report["definitions"].append(describe_file(path))
         elif file_format(name) in ("cifti", "nifti", "gifti"):
             report["statsmaps"].append(describe_file(path))
         else:
             report["other"].append(name)
-    report["subfolders"] = list_dirs(directory)
+    mixture_dir = os.path.join(directory, "mixture_model")
+    if os.path.isdir(mixture_dir):
+        report["mixture_model"] = [
+            describe_file(os.path.join(mixture_dir, name))
+            for name in list_files(mixture_dir)
+        ]
+    report["subfolders"] = [
+        name for name in list_dirs(directory) if name != "mixture_model"
+    ]
     return report
 
 

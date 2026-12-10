@@ -1,5 +1,18 @@
 # ChangeLog
 
+## 09/12/2026
+
+### Changes
+- nfact_stats interp no longer thresholds components or uses Dice scores. -t is removed from interp
+
+### New Features
+- nfact_stats interp noise normalises components by the residual of the group average matrix and fits FSL MELODIC's Gaussian/Gamma mixture model to each component. Probability, zstat and thresholded maps are saved in nfact_stats/mixture_model (--mm_thresh, default 0.5)
+- nfact_stats interp names each component by the network with the highest cosine similarity to its mixture model weighted map (P x zstat), or by spatial correlation with --label_by correlation. Both scores are always reported, with the best network by the other score as a cross check, and the probability that each network is the best from a Bayesian bootstrap using resels estimated from the smoothness of each component
+- nfact_stats interp reports each component's composition of atlas networks: containment, coverage and enrichment from the mixture model probabilities, with 95% highest density intervals
+- nfact_stats interp zstat maps are regression z statistics (residual noise times the component's regression scale), so they no longer depend on how NMF splits scale between G and W
+- New *_composition.csv with one row per component and network
+- nfact_inspect lists composition files and mixture model maps
+
 ## 07/12/2026
 
 ### Bug fixes

@@ -68,7 +68,7 @@ def usage_message() -> None:
 NFACT Stats has three sub functions. 
     - loadings. Calculates How similar the dual regression is to the group level
     - statsmap. Creates from given component numbers a single map of those components
-    - interp. Defines group components by their Dice overlap with grey and/or white matter atlases
+    - interp. Mixture models the group components and defines them by their composition of grey and/or white matter atlas networks
 
 RUN: 
 nfact_stats loadings --help 
@@ -263,7 +263,7 @@ def interp_args(args) -> None:
     col = colours()
     interp_parser = args.add_parser(
         "interp",
-        help="Define group components by Dice overlap with grey and/or white matter atlases",
+        help="Define group components by their composition of grey and/or white matter atlas networks",
     )
     interp_parser.add_argument(
         "-O",
@@ -284,6 +284,59 @@ def interp_args(args) -> None:
     )
     nfact_decomp_folder(decomp_args)
     algo_arg(decomp_args)
+    mixture_args = interp_parser.add_argument_group(
+        f"{col['purple']}Mixture model options{col['reset']}"
+    )
+    mixture_args.add_argument(
+        "--mm_thresh",
+        dest="mm_thresh",
+        default=0.5,
+        type=float,
+        help="""
+        Posterior probability for the thresholded mixture model
+        maps (as MELODIC --mmthresh). Default is 0.5. The
+        labelling uses the probabilities, not this threshold.
+        """,
+    )
+    mixture_args.add_argument(
+        "--label_by",
+        dest="label_by",
+        default="cosine",
+        type=str.lower,
+        choices=["cosine", "correlation"],
+        help="""
+        How to name each component. cosine (default): cosine
+        similarity of the mixture model weighted map (P x zstat)
+        with each network. correlation: spatial correlation of
+        the noise normalised map with each network (as fslcc),
+        without the mixture model. Both scores are always written
+        to the composition csv.
+        """,
+    )
+    mixture_args.add_argument(
+        "-s",
+        "--seeds",
+        dest="seeds",
+        default=None,
+        help="""
+        Text file of the seeds used in nfact_decomp (i.e
+        nfact_pp/seeds_for_decomp.txt). Only needed if the
+        seeds in the nfact_decomp log are not right. Used
+        to noise normalise the components.
+        """,
+    )
+    mixture_args.add_argument(
+        "-r",
+        "--roi",
+        dest="roi",
+        default=None,
+        help="""
+        Text file of the medial wall ROIs used in nfact_decomp
+        (i.e nfact_pp/roi_for_decomp.txt). Only needed if the
+        ROIs in the nfact_decomp log do not exist and NFACT
+        can not tell the seed vertices from the components.
+        """,
+    )
     atlas_args = interp_parser.add_argument_group(
         f"{col['pink']}Grey matter atlas options{col['reset']}"
     )
@@ -330,17 +383,6 @@ def interp_args(args) -> None:
         help="""
         Left and right surfaces of the component resolution,
         in the same space as --atlas_surfaces (i.e both inflated).
-        """,
-    )
-    atlas_args.add_argument(
-        "-t",
-        "--threshold",
-        dest="threshold",
-        default=2,
-        type=float,
-        help="""
-        Z score to threshold each grey and white matter component
-        at before binarising. Default is 2. 0 is no thresholding.
         """,
     )
     atlas_args.add_argument(
