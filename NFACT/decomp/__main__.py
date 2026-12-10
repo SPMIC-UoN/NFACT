@@ -100,7 +100,7 @@ def nfact_decomp_main(args: dict = None) -> None:
     print(f"{col['plum']}NFACT folder:{col['reset']} {args['outdir']}")
 
     # Get hyperparameters
-    parameters = get_parameters(args["config"], args["algo"], args["dim"])
+    parameters = get_parameters(args["config"], args["algo"], args["dim"], args["gpu"])
 
     # Set up log
     log = NFACT_logs(args["algo"], "decomp", len(args["ptxdir"]))

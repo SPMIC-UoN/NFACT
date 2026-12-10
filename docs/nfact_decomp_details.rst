@@ -45,7 +45,11 @@ Winner takes all maps can be created with the brain represented by which compone
 
 GPU acceleration
 ================
-NFACT decomp supports GPUs to speed up the process using torchnmf. This is done using the ``-G``, ``--gpu`` argument.
+NFACT decomp supports GPUs to speed up the process. This is done using the ``-G``, ``--gpu`` argument.
+The GPU solver runs NMF in float32 by multiplicative updates (the same updates as torchnmf) without building the full
+seeds x tract reconstruction, so it needs the connectivity matrix in float32 (4 bytes per element) plus the components on the GPU.
+Without a decomp config, the GPU runs up to 1000 iterations and stops earlier once the loss changes by less than 1e-4
+(about 300 iterations at 75 components on HCP data). A decomp config's ``max_iter`` and ``tol`` take priority.
 Depedning on your CUDA environment you might need to install a version of pytorch that supports your CUDA version. See `pytorch website <https://pytorch.org/get-started/locally/>`_ for more information.
 
 **NOTE**
