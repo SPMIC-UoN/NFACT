@@ -1,5 +1,18 @@
 # ChangeLog
 
+## 10/12/2026 (nfact_dr)
+
+### Bug fixes
+- nfact_dr -a ICA failed for every subject ("unexpected keyword argument 'use_gpu'") since GPU dual regression was added
+- nfact_dr loaded the group white matter components as int32, truncating every value to a whole number. Only ICA dual regression uses them; on a real NMF map 72% of non-zero voxels became 0
+- nfact_dr --gpu ran NNLS in bfloat16 with an absolute stopping tolerance that was never met (always 3000 iterations, ~1% coefficient error). It now runs in float32 with a relative tolerance, matches scipy's NNLS and sends the subject matrix to the GPU in blocks
+- nfact_dr parallel NNLS passed the batch size into the progress-bar label
+- nfact_dr no longer imports torch at start-up
+- nfact_dr -C -G ignored the GPU: cluster jobs were submitted without a GPU request and without --gpu. NMF jobs now ask fsl_sub for a GPU (-c cuda) and run NNLS on it; ICA jobs still run on the CPU
+
+### New Features
+- nfact_dr --dim chooses which dimension to regress when the decomp folder holds several. Without it the first files found are used, as before, with a warning when there is more than one dimension. The nfact pipeline passes its decomp dimension; the GUI has a Dimension field
+
 ## 07/12/2026
 
 ### Bug fixes

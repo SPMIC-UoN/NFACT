@@ -253,6 +253,7 @@ def assign_nfact_dr(args: dict) -> None:
         "nfact_decomp",
     )
     args["nfact_dr"]["algo"] = args["nfact_decomp"]["algo"]
+    args["nfact_dr"]["dim"] = args["nfact_decomp"].get("dim")
     args["nfact_dr"]["overwrite"] = args["global_input"]["overwrite"]
     args["nfact_dr"]["seeds"] = args["nfact_decomp"]["seeds"]
     args["nfact_dr"]["list_of_subjects"] = args["nfact_decomp"]["list_of_subjects"]

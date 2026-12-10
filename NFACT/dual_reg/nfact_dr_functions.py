@@ -193,7 +193,82 @@ def vol2mat(matvol: np.ndarray, lut_vol: np.ndarray) -> np.ndarray:
     return matrix
 
 
-def white_component(component_dir: str, group_averages_dir: str) -> np.ndarray:
+def dims_in_file_names(files: list) -> list:
+    """
+    Function to list the dimensions (dim<N>)
+    in a set of component file names.
+
+    Parameters
+    ----------
+    files: list
+        list of component file paths
+
+    Returns
+    -------
+    list: list object
+        sorted unique dimensions
+    """
+    dims = set()
+    for file_path in files:
+        dims.update(
+            int(found) for found in re.findall(r"dim(\d+)", os.path.basename(file_path))
+        )
+    return sorted(dims)
+
+
+def component_files(component_dir: str, matter: str, dim: int = None) -> list:
+    """
+    Function to find group component files.
+
+    Without dim this returns every match of the
+    W_*_dim* or G_*dim* glob, as before, and warns
+    when they hold more than one dimension. With dim
+    it returns only the files for that dimension.
+
+    Parameters
+    ----------
+    component_dir: str
+        path to the saved components
+    matter: str
+        "W" for white matter or "G" for grey matter
+    dim: int
+        dimension to use. Default is None
+        (use the glob)
+
+    Returns
+    -------
+    list: list object
+        list of component files
+    """
+    pattern = "W_*_dim*" if matter == "W" else "G_*dim*"
+    files = glob(os.path.join(component_dir, pattern))
+    if dim is None:
+        found_dims = dims_in_file_names(files)
+        if len(found_dims) > 1:
+            col = colours()
+            nprint(
+                f"{col['red']}Warning:{col['reset']} {component_dir} has components "
+                f"for dims {', '.join(map(str, found_dims))}. Using "
+                f"{os.path.basename(files[0])}. Give --dim to choose."
+            )
+        return files
+
+    dim_files = [
+        file_path
+        for file_path in files
+        if re.search(rf"dim{int(dim)}(?!\d)", os.path.basename(file_path))
+    ]
+    error_and_exit(
+        len(dim_files) > 0,
+        f"No {matter}_ components for dim {dim} in {component_dir}. "
+        f"Dims found: {', '.join(map(str, dims_in_file_names(files))) or 'none'}",
+    )
+    return dim_files
+
+
+def white_component(
+    component_dir: str, group_averages_dir: str, dim: int = None
+) -> np.ndarray:
     """
     Function to get the group level
     white matter component for dual regression.
@@ -202,8 +277,11 @@ def white_component(component_dir: str, group_averages_dir: str) -> np.ndarray:
     ----------
     component_dir: str
         path to the saved components
-    algo: str
-        The algorithm for dual regression
+    group_averages_dir: str
+        path to group averages directory
+    dim: int
+        dimension to use. Default is None
+        (first W_*_dim* file found)
 
     Returns
     -------
@@ -216,10 +294,10 @@ def white_component(component_dir: str, group_averages_dir: str) -> np.ndarray:
     lookup_vol = nb.load(
         os.path.join(group_averages_dir, "lookup_tractspace_fdt_matrix2.nii.gz")
     )
-    white_matter = nb.load(glob(os.path.join(component_dir, "W_*_dim*"))[0])
+    white_matter = nb.load(component_files(component_dir, "W", dim)[0])
     return vol2mat(
-        white_matter.get_fdata().astype(np.int32),
-        lookup_vol.get_fdata().astype(np.int32),
+        white_matter.get_fdata(dtype=np.float32),
+        np.rint(lookup_vol.get_fdata()).astype(np.int64),
     )
 
 
@@ -415,7 +493,7 @@ def sort_coord_file(group_averages: str) -> dict:
 
 
 def grey_components(
-    seeds: list, decomp_dir: str, group_averages: str, mw: list
+    seeds: list, decomp_dir: str, group_averages: str, mw: list, dim: int = None
 ) -> np.ndarray:
     """
     Function to get grey components.
@@ -430,13 +508,16 @@ def grey_components(
         str to group averages directory
     mw: list
         list of wedial wall files
+    dim: int
+        dimension to use. Default is None
+        (every G_*dim* file found)
 
     Returns
     -------
     np.ndarray: np.array
         grey matter components array
     """
-    grey_matter = glob(os.path.join(decomp_dir, "G_*dim*"))
+    grey_matter = component_files(decomp_dir, "G", dim)
     sorted_components = reorder_file_inputs(seeds[0], grey_matter)
     # Needed if mw are not given
     try:
@@ -458,8 +539,12 @@ def grey_components(
 
 
 def get_group_level_components(
-    component_dir: str, group_averages_dir: str, seeds: list, mw: list
-):
+    component_dir: str,
+    group_averages_dir: str,
+    seeds: list,
+    mw: list,
+    dim: int = None,
+) -> dict:
     """
     Function to get group level components
 
@@ -473,6 +558,9 @@ def get_group_level_components(
         A list of seeds
     mw: list
         list of wedial wall files
+    dim: int
+        dimension to use. Default is None
+        (pick the files by glob)
 
     Returns
     -------
@@ -480,9 +568,9 @@ def get_group_level_components(
         dict of components
     """
     return {
-        "white_components": white_component(component_dir, group_averages_dir),
+        "white_components": white_component(component_dir, group_averages_dir, dim),
         "grey_components": grey_components(
-            seeds, component_dir, group_averages_dir, mw
+            seeds, component_dir, group_averages_dir, mw, dim
         ),
     }
 

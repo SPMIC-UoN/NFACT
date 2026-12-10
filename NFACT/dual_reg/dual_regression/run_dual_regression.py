@@ -67,6 +67,9 @@ def cluster_mode_args() -> dict:
         action="store_true",
         help="Use GPU-accelerated NNLS (NMF only). Requires PyTorch + CUDA.",
     )
+    parser.add_argument(
+        "--dim", default=None, type=int, help="Dimension of the group components"
+    )
     return vars(parser.parse_args())
 
 
@@ -85,6 +88,7 @@ def dual_regression_pipeline(
     threshold: int = 3,
     normalise: bool = False,
     use_gpu: bool = False,
+    dim: int = None,
 ) -> None:
     """
     The dual regression pipeline function.
@@ -131,6 +135,9 @@ def dual_regression_pipeline(
     use_gpu: bool = False
         use GPU-accelerated NNLS (NMF only).
         Requires PyTorch + CUDA.
+    dim: int = None
+        dimension of the group components.
+        None picks the files by glob.
 
     Returns
     -------
@@ -159,6 +166,7 @@ def dual_regression_pipeline(
                 group_average_path,
                 seeds,
                 roi,
+                dim,
             )
         except Exception as e:
             error_and_exit(False, f"Unable to find components due to {e}")
@@ -240,4 +248,5 @@ if __name__ == "__main__":
         threshold=args["threshold"],
         normalise=args["normalise"],
         use_gpu=args["gpu"],
+        dim=args["dim"],
     )

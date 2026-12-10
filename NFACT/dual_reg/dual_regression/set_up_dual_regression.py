@@ -59,6 +59,8 @@ def build_cluster_command(
     parallel: str,
     normalise: bool,
     dscalar: bool,
+    dim: int = None,
+    gpu: bool = False,
 ) -> list:
     """
     Function to build out cluster
@@ -90,6 +92,12 @@ def build_cluster_command(
         should noramlized maps be saved
     dscalar: bool
         is this a cifti
+    dim: int
+        dimension of the group components.
+        None picks the files by glob.
+    gpu: bool
+        run the job's NNLS on the GPU
+
     Returns
     -------
     list: list object
@@ -125,7 +133,32 @@ def build_cluster_command(
         command.extend(["--normalise"])
     if dscalar:
         command.extend(["--dscalar"])
+    if dim:
+        command.extend(["--dim", str(dim)])
+    if gpu:
+        command.append("--gpu")
     return command
+
+
+def cluster_uses_gpu(args: dict) -> bool:
+    """
+    Function to decide whether cluster jobs
+    should run on a GPU. Only NMF dual
+    regression uses the GPU, so ICA jobs
+    never ask for one.
+
+    Parameters
+    ----------
+    args: dict
+        cmd arguments
+
+    Returns
+    -------
+    bool: bool
+        True if jobs should request
+        and use a GPU
+    """
+    return bool(args.get("gpu")) and str(args["algo"]).lower() == "nmf"
 
 
 def submit_to_cluster(args: dict, paths: dict) -> list:
@@ -147,6 +180,7 @@ def submit_to_cluster(args: dict, paths: dict) -> list:
         list of job ids
     """
     job_ids = []
+    use_gpu = cluster_uses_gpu(args)
     for sub in args["ptxdir"]:
         sub_id = get_subject_id(sub)
         nprint(f"Submittng {sub_id}")
@@ -163,6 +197,8 @@ def submit_to_cluster(args: dict, paths: dict) -> list:
             args["n_cores"],
             args["normalise"],
             args["cifti"],
+            args.get("dim"),
+            use_gpu,
         )
         id = cluster_submission(
             cluster_command,
@@ -172,7 +208,7 @@ def submit_to_cluster(args: dict, paths: dict) -> list:
             f"{sub_id}_nfact_dr",
             os.path.join(args["outdir"], "nfact_dr", "logs"),
             args["cluster_qos"],
-            gpu=False,
+            gpu=use_gpu,
             parallel=args["n_cores"],
         )
         job_ids.append(id)
@@ -232,6 +268,7 @@ def run_locally(args: dict, paths: dict) -> None:
             paths["group_average_path"],
             args["seeds"],
             args["roi"],
+            args.get("dim"),
         )
     except Exception as e:
         error_and_exit(False, f"Unable to find components due to {e}")
@@ -253,4 +290,5 @@ def run_locally(args: dict, paths: dict) -> None:
             dscalar=args["cifti"],
             threshold=args["threshold"],
             normalise=args["normalise"],
+            dim=args.get("dim"),
         )

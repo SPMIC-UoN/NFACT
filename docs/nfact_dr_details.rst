@@ -32,6 +32,14 @@ The job sumitted is the individual subject but the dual regression within that s
 GPU acceleration
 ==================
 NFACT DR can use a GPU to accelerate the dual regression step. This is only applicable for NMF algorithms (non-negative least squares).
+The GPU solver works in float32 and stops when the update falls below 1e-6 of the coefficients, which matches scipy's exact NNLS.
+The subject matrix is sent to the GPU in blocks of rows, so GPU memory is not the limit. ICA dual regression always runs on the CPU.
+
+Choosing a dimension
+====================
+If the nfact_decomp folder holds components for more than one dimension (e.g. dim50 and dim100), give ``--dim`` to choose which to regress.
+Without ``--dim`` nfact_dr uses the component files it finds first and warns when there is more than one dimension.
+The nfact pipeline passes the dimension it has just decomposed.
 
 Please see the `GPU acceleration <nfact_decomp_details.html#gpu-acceleration>`_ page for more details.
 
@@ -41,7 +49,7 @@ Usage
 .. code-block:: text
 
     nfact_dr [-h] [-hh] [-O] [-l LIST_OF_SUBJECTS] [-o OUTDIR] [-G] [-a ALGO] [--seeds SEEDS] 
-    [--roi ROI] [-d NFACT_DECOMP_DIR] [-dd DECOMP_DIR] [-N] [-D] [-n N_CORES] 
+    [--roi ROI] [-d NFACT_DECOMP_DIR] [-dd DECOMP_DIR] [--dim DIM] [-N] [-D] [-n N_CORES] 
     [-C] [-cq CLUSTER_QUEUE] [-cr CLUSTER_RAM] [-ct CLUSTER_TIME] [-cqos CLUSTER_QOS]
 
 
@@ -73,6 +81,8 @@ Dual Regression options:
     Filepath to the NFACT_decomp directory. Use this if you have ran NFACT decomp.
   -dd, --decomp_dir 
     Filepath to decomposition directory if not using nfact_decomp.
+  --dim
+    Dimension of the group components to regress (e.g. 100). Use when the decomp folder holds more than one dimension. Default is to use the first W_*/G_* component files found.
   -N, --normalise 
     Normalise components by scaling.
   -D, --dscalar 

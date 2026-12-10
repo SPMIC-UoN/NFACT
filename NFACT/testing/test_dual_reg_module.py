@@ -387,19 +387,20 @@ def test_dual_regression_pipeline_end_to_end(
         number_tract_voxels,
     )
 
-    with pytest.raises(SystemExit) as exit_ica:
-        dual_regression_pipeline(
-            fdt_path=str(fdt_dir),
-            output_dir=str(output_dir / "nfact_dr"),
-            component_path="",
-            group_average_path="",
-            algo="ICA",
-            seeds=[synthetic_nifti_seed],
-            sub_id="sub-01",
-            roi=[],
-            components=known_components,
-            parallel=1,
-            normalise=False,
-            threshold=0,
-        )
-    assert exit_ica.value.code == 1
+    dual_regression_pipeline(
+        fdt_path=str(fdt_dir),
+        output_dir=str(output_dir / "nfact_dr"),
+        component_path="",
+        group_average_path="",
+        algo="ICA",
+        seeds=[synthetic_nifti_seed],
+        sub_id="sub-01",
+        roi=[],
+        components=known_components,
+        parallel=1,
+        normalise=False,
+        threshold=0,
+    )
+    assert (
+        output_dir / "nfact_dr" / "ICA" / f"W_sub-01_dim{number_components}.nii.gz"
+    ).exists()
