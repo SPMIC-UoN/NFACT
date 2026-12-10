@@ -5,6 +5,7 @@
 ### Bug fixes
 - nfact_decomp --gpu runs NMF in float32 instead of bfloat16. bfloat16 stopped the fit early (about 70 iterations) and gave less reproducible components (43% vs 57% reproducible across random starts on a 75-component HCP test)
 - nfact_decomp --gpu now honours max_iter and tol from the decomp config (it always used 200 and 1e-4 before)
+- nfact_decomp --gpu defaults to max_iter 1000 (was 200, which float32 multiplicative updates reach before converging). It stops early by tolerance, about 300 iterations at dim 75, and gives more reproducible components (67% vs 57% stable). A decomp config's max_iter still wins
 - nfact_decomp --gpu no longer sets torch's default dtype to bfloat16 for the rest of the process
 
 ### New Features

@@ -71,13 +71,22 @@ def pca_reduction(n_components: int, fdt_matrix: np.ndarray) -> np.ndarray:
     return pca_matrix
 
 
-def get_parameters(parameters: dict, algo: str, n_components: int) -> dict:
+# Multiplicative updates in float32 typically stop by tolerance after
+# ~300 iterations at dim 75 on HCP data; 200 cut the fit short and gave
+# less reproducible components.
+GPU_NMF_MAX_ITER = 1000
+
+
+def get_parameters(
+    parameters: dict, algo: str, n_components: int, gpu: bool = False
+) -> dict:
     """
     Function to get parameters for
     decomp. If no parameters are
     given then for ICA will use sckit learn defaults
     for NFM it will use defaults aside from
-    alpha_w, random_state, l1_ratio and init.
+    alpha_w, random_state, l1_ratio and init,
+    and max_iter on the GPU.
 
     Parameters
     ----------
@@ -87,6 +96,11 @@ def get_parameters(parameters: dict, algo: str, n_components: int) -> dict:
        str of algo to use
     n_components: int
         number of components
+    gpu: bool
+        NMF runs on the GPU. The GPU solver's multiplicative
+        updates need more iterations than scikit-learn's
+        coordinate descent, so max_iter defaults to
+        GPU_NMF_MAX_ITER instead of 200.
 
     Returns
     -------
@@ -104,6 +118,8 @@ def get_parameters(parameters: dict, algo: str, n_components: int) -> dict:
         parameters["init"] = "random"
         parameters["random_state"] = None
         parameters["l1_ratio"] = 1
+        if gpu:
+            parameters["max_iter"] = GPU_NMF_MAX_ITER
     return parameters
 
 

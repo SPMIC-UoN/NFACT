@@ -258,3 +258,24 @@ def test_nmf_gpu_run_passes_parameters(monkeypatch: pytest.MonkeyPatch) -> None:
     assert received["l1_penalty"] == pytest.approx(0.15)
     assert received["l2_penalty"] == pytest.approx(0.05)
     assert received["max_iter"] == 50 and received["tol"] == 1e-5
+
+
+def test_gpu_default_max_iter() -> None:
+    """Default NMF parameters run 1000 iterations on the GPU, 200 on the CPU."""
+    from NFACT.decomp.decomposition.matrix_decomposition import (
+        GPU_NMF_MAX_ITER,
+        get_parameters,
+    )
+
+    assert GPU_NMF_MAX_ITER == 1000
+    assert get_parameters(None, "nmf", 10, gpu=True)["max_iter"] == 1000
+    assert get_parameters(None, "nmf", 10, gpu=False)["max_iter"] == 200
+    assert get_parameters(None, "nmf", 10)["max_iter"] == 200
+
+
+def test_config_max_iter_wins_on_gpu() -> None:
+    """A decomp config's max_iter is kept on the GPU."""
+    from NFACT.decomp.decomposition.matrix_decomposition import get_parameters
+
+    config = {"alpha_W": 0.1, "l1_ratio": 1, "max_iter": 300}
+    assert get_parameters(config, "nmf", 10, gpu=True)["max_iter"] == 300
