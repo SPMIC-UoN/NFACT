@@ -366,6 +366,22 @@ class DRTab(BaseModuleTab):
         )
         thr_entry.pack(side="left")
 
+        dim_var = self.create_string_var("dim", "")
+        dim_container = ttk.Frame(row_params, style="Surface.TFrame")
+        dim_container.pack(side="left", padx=(16, 0))
+
+        dim_label = FieldLabel(
+            dim_container,
+            text="Dimension",
+            flag="--dim",
+            tooltip_text="Dimension of the group components. Leave empty to use the components found.",
+        )
+        dim_label.pack(side="left", padx=(0, 6))
+        dim_entry = ttk.Entry(
+            dim_container, textvariable=dim_var, width=6, style="TEntry"
+        )
+        dim_entry.pack(side="left")
+
     def validate(self) -> tuple[bool, list[str]]:
         """Validate nfact_dr input values.
 
@@ -393,5 +409,9 @@ class DRTab(BaseModuleTab):
             error_list.append(
                 "Either NFACT Decomp Directory (-d) or Pre-existing Decomp Directory (-dd) must be provided."
             )
+
+        dim_value = self.params["dim"].get().strip()  # type: ignore[union-attr]
+        if dim_value and not (dim_value.isdigit() and int(dim_value) > 0):
+            error_list.append("Dimension (--dim) must be a positive whole number.")
 
         return (len(error_list) == 0, error_list)

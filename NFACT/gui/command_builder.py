@@ -414,6 +414,8 @@ def build_dr_command(state: dict) -> list:
         command_list.extend(["-d", str(state["nfact_decomp_dir"]).strip()])
     if state.get("decomp_dir"):
         command_list.extend(["-dd", str(state["decomp_dir"]).strip()])
+    if str(state.get("dim") or "").strip():
+        command_list.extend(["--dim", str(state["dim"]).strip()])
 
     if state.get("normalise"):
         command_list.append("-N")

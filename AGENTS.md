@@ -48,14 +48,14 @@ nfact_config ─► nfact_pp ─► nfact_decomp ─► nfact_Qc ─► nfact_dr
 | `nfact_pp` | probtrackx2 `--omatrix2` per subject | `-l` subject list, `-o`, `-s` seeds, `-w` warps (std2diff diff2std), `-b` bedpostX, or `-f hcp` / `-f hcp_cifti` | `<-o>/nfact_pp/<subject>/omatrix2/` and `seeds_for_decomp.txt`, `roi_for_decomp.txt` |
 | `nfact_decomp` | Group average matrix, then NMF (with SSO) or ICA | `-l`, `-o`, `-s seeds.txt`, `-r roi.txt`, `-d dim`, `-a NMF\|ICA`, `-C` CIFTI | `<-o>/nfact_decomp/` |
 | `nfact_Qc` | Hitmaps and masks of the decomposition | `-n <nfact_decomp folder>`, `-d`, `-a` | `<nfact_decomp>/nfactQc/` |
-| `nfact_dr` | Dual regression of group components to subjects | `-l`, `-o`, `-s`, `-r`, `-d <nfact_decomp folder>`, `-a`, `-D` CIFTI | `<-o>/nfact_dr/<ALGO>/` |
+| `nfact_dr` | Dual regression of group components to subjects | `-l`, `-o`, `-s`, `-r`, `-d <nfact_decomp folder>`, `--dim`, `-a`, `-D` CIFTI | `<-o>/nfact_dr/<ALGO>/` |
 | `nfact_stats loadings` | Subject-to-group similarity per component | `-n <nfact_decomp folder>`, `-l <dr subject list>`, `-o`, `-d`, `-a` | `<-o>/nfact_stats/{G,W}_component_loadings.csv` |
 | `nfact_stats statsmap` | Merge chosen components into one network map, group and per subject | `-n`, `-o`, `-d`, `-a`, `-c` components, `-m` name, `-G` group only | `<-o>/nfact_stats/` |
 | `nfact_stats interp` | Name components by Dice overlap with grey matter (`-A`) and/or white matter (`-W`) atlases | `-n`, `-o`, `-d`, `-a`, `-A` atlas, `-L` labels, `-W` WM atlas, `--wm_labels` FSL XML | `<-o>/nfact_stats/{G,W}_<name>_<ALGO>_dim<N>_definitions.csv` |
 | `nfact_inspect` | Describe outputs (read-only) | folder or file, `--json` | nothing |
 | `nfact_gui` | Desktop GUI that builds and runs the commands above | none | none |
 
-The `-n` flag means "the `nfact_decomp` folder" in `nfact_Qc` and `nfact_stats`. In `nfact_dr` the same folder is given with `-d/--nfact_decomp_dir`. `nfact_dr -d` is not a dimension.
+The `-n` flag means "the `nfact_decomp` folder" in `nfact_Qc` and `nfact_stats`. In `nfact_dr` the same folder is given with `-d/--nfact_decomp_dir`. `nfact_dr -d` is not a dimension; use `--dim` to choose one when the folder holds several.
 
 Run `<command> --help`, or `-hh` for verbose help with examples, for every option. `--json` and `--no-color` work on every command, although `--help` does not list them.
 
@@ -70,7 +70,7 @@ nfact_decomp -l /data/study/sublist -o /data/study \
   -d 100 -a NMF -C --json
 nfact_Qc -n /data/study/nfact_decomp -d 100 -a NMF --json
 nfact_dr -l /data/study/sublist -o /data/study -d /data/study/nfact_decomp \
-  -s /data/study/nfact_pp/seeds_for_decomp.txt -r /data/study/nfact_pp/roi_for_decomp.txt -a NMF -D --json
+  -s /data/study/nfact_pp/seeds_for_decomp.txt -r /data/study/nfact_pp/roi_for_decomp.txt --dim 100 -a NMF -D --json
 nfact_stats interp -n /data/study/nfact_decomp -d 100 -a NMF -o /data/study \
   -W $FSLDIR/data/atlases/JHU/JHU-ICBM-tracts-prob-1mm.nii.gz \
   --wm_labels $FSLDIR/data/atlases/JHU-tracts.xml --wm_name jhu --json

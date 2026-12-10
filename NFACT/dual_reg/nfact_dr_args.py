@@ -58,6 +58,15 @@ def nfactdr_args() -> dict:
         WARNING NFACT decomp expects components to be named in a set way. See documentation for further info.""",
     )
     dr_args.add_argument(
+        "--dim",
+        dest="dim",
+        type=int,
+        default=None,
+        help="""Dimension of the group components to regress (e.g. 100).
+        Use when the decomp folder holds more than one dimension.
+        Default is to use the first W_*/G_* component files found.""",
+    )
+    dr_args.add_argument(
         "-N",
         "--normalise",
         dest="normalise",

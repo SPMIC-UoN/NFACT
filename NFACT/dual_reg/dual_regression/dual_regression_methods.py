@@ -1,12 +1,8 @@
 from NFACT.base.utils import error_and_exit, nprint, colours, Timer
 import numpy as np
 
-try:
-    import torch
-
-    _TORCH_AVAILABLE = True
-except ImportError:
-    _TORCH_AVAILABLE = False
+# Rows of the connectivity matrix sent to the GPU at a time
+GPU_ROW_CHUNK = 4096
 
 
 def run_decomp(
@@ -48,7 +44,10 @@ def run_decomp(
 
 
 def ica_dual_regression(
-    components: dict, connectivity_matrix: np.ndarray, parallel: int = None
+    components: dict,
+    connectivity_matrix: np.ndarray,
+    parallel: int = None,
+    use_gpu: bool = False,
 ) -> dict:
     """
     Dual regression function for ICA.
@@ -68,6 +67,10 @@ def ica_dual_regression(
         running run_decomp function.
         If given prints out error
         message.
+    use_gpu: bool
+        Accepted so ICA and NMF share a call
+        signature. ICA dual regression
+        always runs on the CPU.
 
     Returns
     -------
@@ -76,6 +79,8 @@ def ica_dual_regression(
     """
     if parallel:
         print("ICA cannot be run in parallel")
+    if use_gpu:
+        nprint("ICA dual regression runs on the CPU")
 
     wm_component_grey_map = (
         np.linalg.pinv(components["white_components"].T) @ connectivity_matrix.T
@@ -123,14 +128,18 @@ def nmf_dual_regression(
         Dictionary of components.
     """
     if use_gpu:
-        if not _TORCH_AVAILABLE:
+        try:
+            import torch
+        except ImportError:
+            torch = None
+        if torch is None:
             nprint("PyTorch not installed – falling back to CPU NNLS")
         elif not torch.cuda.is_available():
             nprint("No CUDA device found – falling back to CPU NNLS")
         else:
             return nnls_gpu(components, connectivity_matrix)
 
-    if int(n_jobs) <= 1 or not n_jobs:
+    if not n_jobs or int(n_jobs) <= 1:
         return nnls_non_parallel(components, connectivity_matrix)
     return nnls_parallel(components, connectivity_matrix, n_jobs)
 
@@ -198,51 +207,60 @@ def _nnls_solver(
     device: str = "cuda",
 ) -> np.ndarray:
     """
-    Solve NNLS using projected gradient descent
+    Solve NNLS, min ||A X - B|| subject to X >= 0, for every
+    column of B at once by projected gradient descent in float32.
+
+    Only A^T A (k x k) and A^T B (k x columns) are needed, so B is
+    sent to the GPU in blocks of rows and never held there in full.
 
     Parameters
     ----------
     component_matrix: np.ndarray
-        Matrix of components
+        A, rows x k matrix of components
     connectivity_matrix: np.ndarray
-        Subjects' loaded connectivity matrix
+        B, rows x columns connectivity matrix
     max_iter: int
         Maximum number of iterations
     base_tol: float
-        Tolerance for convergence
+        Stop when the update is smaller than base_tol
+        relative to the coefficients (Frobenius norms)
     device: str
         Device to run the solver on
 
     Returns
     -------
     np.ndarray
-       egression coefficients
-
+        k x columns regression coefficients
     """
-    comp_mat_tensor = torch.tensor(
-        component_matrix, dtype=torch.bfloat16, device=device
+    import torch
+
+    components = torch.as_tensor(
+        np.asarray(component_matrix), dtype=torch.float32, device=device
     )
-    connectivity_mat_tensor = torch.tensor(
-        connectivity_matrix, dtype=torch.bfloat16, device=device
+    n_rows, n_columns = connectivity_matrix.shape
+    gram = components.T @ components
+    projected = torch.zeros(
+        components.shape[1], n_columns, dtype=torch.float32, device=device
     )
-    comp_mat_tensor_t = comp_mat_tensor.T @ comp_mat_tensor
-    comp_mat_trans_conn = comp_mat_tensor.T @ connectivity_mat_tensor
-    lipschitz = torch.linalg.norm(comp_mat_tensor_t.float(), ord=2)
-    step_size = 1.9 / lipschitz
-    regression_x = torch.zeros(
-        comp_mat_tensor.shape[1],
-        connectivity_mat_tensor.shape[1],
-        device=device,
-        dtype=torch.float32,
-    )
+    for start in range(0, n_rows, GPU_ROW_CHUNK):
+        block = torch.as_tensor(
+            np.ascontiguousarray(connectivity_matrix[start : start + GPU_ROW_CHUNK]),
+            dtype=torch.float32,
+        ).to(device)
+        projected += components[start : start + GPU_ROW_CHUNK].T @ block
+        del block
+
+    lipschitz = torch.linalg.matrix_norm(gram, ord=2)
+    step_size = 1.9 / lipschitz if lipschitz > 0 else 0.0
+    coefficients = torch.zeros_like(projected)
     for _ in range(max_iter):
-        regression_x_bf16 = regression_x.to(torch.bfloat16)
-        grad = comp_mat_tensor_t @ regression_x_bf16 - comp_mat_trans_conn
-        regression_x_new = (regression_x_bf16 - step_size * grad.float()).clamp(min=0.0)
-        if torch.linalg.norm((regression_x_new - regression_x).float()) < base_tol:
+        gradient = gram @ coefficients - projected
+        updated = (coefficients - step_size * gradient).clamp_(min=0.0)
+        change = torch.linalg.norm(updated - coefficients)
+        coefficients = updated
+        if change <= base_tol * torch.linalg.norm(coefficients):
             break
-        regression_x = regression_x_new
-    return regression_x.float().cpu().numpy()
+    return coefficients.cpu().numpy()
 
 
 def nnls_gpu(
@@ -270,7 +288,8 @@ def nnls_gpu(
         Default is 3000.
     tol: float
         Convergence tolerance on the Frobenius norm of the
-        update step. Default is 1e-6.
+        update step, relative to the coefficients.
+        Default is 1e-6.
 
     Returns
     -------
@@ -459,11 +478,21 @@ def nnls_parallel(
     col = colours()
     nprint(f"{col['pink']}Regression:{col['reset']} White Matter")
     wm_parallel = NNLS(
-        components["grey_components"], connectivity_matrix, n_jobs, n_batches
+        components["grey_components"],
+        connectivity_matrix,
+        n_jobs,
+        "WM",
+        batch_size=n_batches,
     )
     wm_component_white_map = wm_parallel.run()
     nprint(f"{col['pink']}Regression:{col['reset']} Grey Matter")
-    gm_parallel = NNLS(wm_component_white_map, connectivity_matrix.T, n_jobs, n_batches)
+    gm_parallel = NNLS(
+        wm_component_white_map,
+        connectivity_matrix.T,
+        n_jobs,
+        "GM",
+        batch_size=n_batches,
+    )
     gm_component_grey_map = gm_parallel.run()
     nprint(f"Dual regression took {time.how_long()}")
 
