@@ -10,6 +10,8 @@
 - nfact_pp checks that stop and wtstop masks exist and that surface masks are .asc before running probtrackx2
 
 - nfact_decomp keeps the group average matrix sparse when at most 25% of it is non-zero, and NMF (CPU and GPU) decomposes it sparse. The GPU holds a sparse matrix in a fraction of the memory of a dense one. Sparse group matrices are saved as average_matrix2.npz
+- fdt_matrix2 files (.dot and .dot.lz4) are parsed in parallel worker processes (up to 16, within the cores the job may use), about 3x faster than before on a 2.2 GB HCP matrix, and built straight into CSR. Used by nfact_decomp and nfact_dr
+- nfact pipeline: a config file with an empty seed list and a file_tree no longer crashes with IndexError
 - The GPU NMF solver no longer writes into the initialisation arrays it is given (on the CPU device it updated them in place)
 
 ### New Features

@@ -113,7 +113,7 @@ def test_matrix_loading_and_normalisation(tmp_path: Path) -> None:
     assert np.array_equal(raw_dot_matrix, raw_lz4_matrix)
 
     sparse_matrix = load_single_matrix(str(dot_file))
-    assert isinstance(sparse_matrix, sps.csc_matrix)
+    assert isinstance(sparse_matrix, sps.csr_matrix)
     assert sparse_matrix.shape == (2, 2)
 
     dense_matrix = load_fdt_matrix(str(dot_file))
