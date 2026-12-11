@@ -469,6 +469,20 @@ class PPTab(BaseModuleTab):
         )
         toggle_min_mask.pack(side="left")
 
+        no_stop_var = self.create_bool_var("no_stop", False)
+        toggle_no_stop = create_toggle(
+            row_params,
+            text="No stop masks",
+            variable=no_stop_var,
+            flag="--no_stop",
+            tooltip_text=(
+                "Don't use stop or wtstop masks. By default the seeds are "
+                "used as wtstop masks."
+            ),
+            theme_manager=self.theme_manager,
+        )
+        toggle_no_stop.pack(side="left", padx=(12, 0))
+
         ptx_var = self.create_string_var("ptx_options", "")
         ptx_field = FileSelectorField(
             card.content_frame,
@@ -494,11 +508,15 @@ class PPTab(BaseModuleTab):
         stop_var = self.create_string_var("stop", "")
         stop_field = FileSelectorField(
             card.content_frame,
-            label_text="Stop mask",
+            label_text="Stop masks JSON",
             flag="-S",
             variable=stop_var,
-            title="Select Stop Mask",
-            tooltip_text="Stop mask image file.",
+            title="Select Stop Masks JSON",
+            tooltip_text=(
+                "JSON file with stopping_mask and/or wtstop_mask lists, "
+                "replacing the default of the seeds as wtstop masks. "
+                "Surface masks must be .asc."
+            ),
         )
         stop_field.grid(row=3, column=0, sticky="ew", pady=(0, 4))
 

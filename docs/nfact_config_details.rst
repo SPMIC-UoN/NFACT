@@ -53,6 +53,7 @@ Please check the individual modules for further details on arguments.
           "ptx_options": false,
           "exclusion": false,
           "stop": false,
+          "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,
           "n_cores": false

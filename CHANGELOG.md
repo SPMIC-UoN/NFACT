@@ -1,5 +1,16 @@
 # ChangeLog
 
+## 11/12/2026
+
+### Changes
+- nfact_pp uses the seeds as probtrackx2 --wtstop masks by default, so streamlines stop when they leave a seed a second time (for example on returning to the white surface). Surface seeds are passed as the .asc files nfact_pp makes from them. This makes connectivity matrices sparser; use --no_stop for the old behaviour
+- nfact_pp -S JSON files may give only stopping_mask (the seeds stay the wtstop masks), and "wtstop_mask": [] turns wtstop off
+- nfact_pp checks that stop and wtstop masks exist and that surface masks are .asc, instead of letting probtrackx2 fail
+
+### New Features
+- nfact_pp --no_stop: no stop or wtstop masks
+- GUI: "No stop masks" toggle on the nfact_pp tab
+
 ## 10/12/2026
 
 ### Bug fixes

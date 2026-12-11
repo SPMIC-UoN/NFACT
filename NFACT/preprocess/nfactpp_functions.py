@@ -237,6 +237,57 @@ def get_stop_files_filestree(files_tree: object, subject: str) -> dict:
     }
 
 
+SURFACE_MASK_EXTENSIONS = (".gii", ".surf", ".white", ".pial")
+
+
+def check_stop_mask(mask_path: str) -> None:
+    """
+    Function to check a stop or wtstop mask
+    exists and that a surface is in ASCII
+    (.asc) format, which probtrackx2 needs.
+
+    Parameters
+    ----------
+    mask_path: str
+        path to the mask
+
+    Returns
+    -------
+    None
+    """
+    error_and_exit(
+        os.path.exists(mask_path),
+        f"Unable to find stop/wtstop mask {mask_path}. Please check it exists",
+    )
+    error_and_exit(
+        not mask_path.endswith(SURFACE_MASK_EXTENSIONS),
+        f"Surface stop/wtstop mask {mask_path} is not in ASCII format. "
+        "probtrackx2 needs surface masks as .asc files. Convert with "
+        "surf2surf -i <surface> -o <surface>.asc --outputtype=ASCII --values=<roi>",
+    )
+
+
+def seeds_as_wtstop(seeds_file: str) -> list:
+    """
+    Function to get the seeds used for
+    tractography so they can be used as
+    wtstop masks. Surface seeds are the
+    .asc files NFACT made from them.
+
+    Parameters
+    ----------
+    seeds_file: str
+        path to the subject's seeds.txt
+
+    Returns
+    -------
+    list: list object
+        list of seed paths
+    """
+    with open(seeds_file, "r") as file:
+        return [line.strip() for line in file if line.strip()]
+
+
 def stoppage(img_file_path: str, file_directory: str, paths_dict: dict) -> list:
     """
     function to write stoppage and wtstop masks
@@ -245,49 +296,49 @@ def stoppage(img_file_path: str, file_directory: str, paths_dict: dict) -> list:
     Parameters
     -----------
     img_file_path: str
-        path to subject imging file
+        path to subject imging file. Relative
+        mask paths are joined to it.
     file_directory:
         path to nfact_pp/sub/files
         directory
     paths_dict: dict
         dictionary of paths to stoppage and
-        wstop masks.
+        wstop masks. Keys are stopping_mask
+        and wtstop_mask. An empty or missing
+        list means that mask is not used.
 
     Returns
     -------
     list: list_oject
         list of additional ptx options
-        with --stop and --wtstop
+        with --stop and/or --wtstop
     """
-
-    write_to_file(
-        file_directory,
-        "stop",
-        [
-            os.path.join(img_file_path, file + "\n")
-            for file in paths_dict["stopping_mask"]
-        ],
-        text_is_list=True,
-    )
-    write_to_file(
-        file_directory,
-        "wtstop",
-        [
-            os.path.join(img_file_path, file + "\n")
-            for file in paths_dict["wtstop_mask"]
-        ],
-        text_is_list=True,
-    )
-
-    return [
-        f"--stop={os.path.join(file_directory, 'stop')}",
-        f"--wtstop={os.path.join(file_directory, 'wtstop')}",
-    ]
+    ptx_arguments = []
+    for key, file_name in (("stopping_mask", "stop"), ("wtstop_mask", "wtstop")):
+        mask_paths = [
+            os.path.join(img_file_path, mask_file)
+            for mask_file in paths_dict.get(key) or []
+        ]
+        if not mask_paths:
+            continue
+        [check_stop_mask(mask_path) for mask_path in mask_paths]
+        write_to_file(
+            file_directory,
+            file_name,
+            [mask_path + "\n" for mask_path in mask_paths],
+            text_is_list=True,
+        )
+        ptx_arguments.append(f"--{file_name}={os.path.join(file_directory, file_name)}")
+    return ptx_arguments
 
 
-def stop_masks(arg: dict, nfactpp_diretory: str, sub: str, sub_id: str) -> list:
+def stop_masks(
+    arg: dict, nfactpp_diretory: str, sub: str, sub_id: str, seeds_file: str
+) -> list:
     """
-    Function to process stop masks
+    Function to process stop masks.
+    The seeds are the wtstop masks unless
+    the user gives their own (-S).
 
     Parameters
     ----------
@@ -299,6 +350,8 @@ def stop_masks(arg: dict, nfactpp_diretory: str, sub: str, sub_id: str) -> list:
         path to sub dirs
     sub_id: str
         subject id
+    seeds_file: str
+        path to the subject's seeds.txt
 
     Returns
     -------
@@ -306,10 +359,22 @@ def stop_masks(arg: dict, nfactpp_diretory: str, sub: str, sub_id: str) -> list:
         list of stop and wtstop
         arguments
     """
-    if arg["file_tree"]:
-        stop_files = get_stop_files_filestree(arg["file_tree"], sub_id)
-    else:
+    stop_files = {}
+    if isinstance(arg["stop"], str):
         stop_files = load_json(arg["stop"])
+        error_and_exit(
+            isinstance(stop_files, dict)
+            and bool(set(stop_files) & {"stopping_mask", "wtstop_mask"}),
+            "Stop JSON file must have the key stopping_mask and/or wtstop_mask",
+        )
+    elif arg["stop"] and arg["file_tree"]:
+        stop_files = {
+            key: paths
+            for key, paths in get_stop_files_filestree(arg["file_tree"], sub_id).items()
+            if paths
+        }
+    if "wtstop_mask" not in stop_files:
+        stop_files["wtstop_mask"] = seeds_as_wtstop(seeds_file)
     return stoppage(sub, os.path.join(nfactpp_diretory, "files"), stop_files)
 
 

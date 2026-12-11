@@ -185,9 +185,22 @@ def nfact_pp_args() -> dict:
         default=False,
         nargs="*",
         help="""
-        Use wtstop and stop in the tractography. 
-        Takes an absolute file path to a json file containing stop and wtstop masks, JSON keys must be stopping_mask and wtstop_mask.
-        Argument can be used with the --filetree, in that case no json file is needed.
+        Replace the default stop masks. By default the seeds are used as 
+        wtstop masks and there is no stop mask. Give a JSON file with the 
+        keys stopping_mask and/or wtstop_mask (lists of paths, relative to the 
+        subject folder or absolute). If wtstop_mask is left out the seeds are 
+        still used; an empty list turns wtstop off. With --file_tree, -S on its 
+        own uses the tree's stop and wtstop masks. Surface masks must be .asc.
+      """,
+    )
+    tractography_input.add_argument(
+        "--no_stop",
+        dest="no_stop",
+        action="store_true",
+        default=False,
+        help="""
+        Don't use any stop or wtstop masks, including the default of 
+        the seeds as wtstop masks.
       """,
     )
     tractography_input.add_argument(

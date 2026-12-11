@@ -223,6 +223,8 @@ def build_pp_command(state: dict) -> list:
         command_list.extend(["-e", str(state["exclusion"]).strip()])
     if state.get("stop"):
         command_list.extend(["-S", str(state["stop"]).strip()])
+    if state.get("no_stop"):
+        command_list.append("--no_stop")
     if state.get("add_seeds"):
         command_list.extend(["-A", str(state["add_seeds"]).strip()])
     if state.get("first_ref"):

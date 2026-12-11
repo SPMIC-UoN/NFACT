@@ -172,7 +172,9 @@ def exclsuion_mask(exclusion_path: str) -> list:
     return [f"--avoid={exclusion_path}"]
 
 
-def add_stoppage_args(arg: dict, nfactpp_diretory: str, sub: str, sub_id: str):
+def add_stoppage_args(
+    arg: dict, nfactpp_diretory: str, sub: str, sub_id: str, seeds_file: str
+) -> list:
     """
     Function to add in stoppage masks
 
@@ -184,6 +186,9 @@ def add_stoppage_args(arg: dict, nfactpp_diretory: str, sub: str, sub_id: str):
         path to sub dirs
     sub_id: str
         subject id
+    seeds_file: str
+        path to the subject's seeds.txt,
+        used as the default wtstop masks
 
     Returns
     -------
@@ -196,7 +201,7 @@ def add_stoppage_args(arg: dict, nfactpp_diretory: str, sub: str, sub_id: str):
 
     col = colours()
     print(f"{col['pink']}Processing:{col['reset']} stop and wtstop files")
-    return stop_masks(arg, nfactpp_diretory, sub, sub_id)
+    return stop_masks(arg, nfactpp_diretory, sub, sub_id, seeds_file)
 
 
 def build_probtrackx2_arguments(arg: dict, sub: str, ptx_options=False) -> list:
@@ -252,10 +257,10 @@ def build_probtrackx2_arguments(arg: dict, sub: str, ptx_options=False) -> list:
     command.extend(warp_options)
     if arg["exclusion"]:
         command.extend(exclsuion_mask(arg["exclusion"]))
-    if arg["stop"]:
+    if not arg.get("no_stop"):
         command.extend(
             add_stoppage_args(
-                arg, os.path.dirname(output_dir), sub, os.path.basename(sub)
+                arg, os.path.dirname(output_dir), sub, os.path.basename(sub), seeds
             )
         )
     if "waypoints" in arg.keys():

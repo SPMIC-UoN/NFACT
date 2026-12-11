@@ -52,7 +52,7 @@ nfact_pp can accept filetrees via the --file_tree command. The filetree has spec
 
 
 nfact_pp prebuilt filetrees:
-  - ``hcp``: standard hcp folder structure with seeds as L/R white.32k_fs_LR.surf.gii boundary and atlasroi.32k_fs_LR.shape.gii as rois. stop/wtstop files specified along with high res sphere for downsampling.
+  - ``hcp``: standard hcp folder structure with seeds as L/R white.32k_fs_LR.surf.gii boundary and atlasroi.32k_fs_LR.shape.gii as rois. stop/wtstop files specified (used with -S) along with high res sphere for downsampling.
   - ``hcp_cifti``: Same as hcp but with subcortical volumes labelled for cifti support (See CIFTI support)
 
 Building custom filetrees 
@@ -141,7 +141,36 @@ NFACT can also downsample the target image using the ``-mm_res`` argument. Curre
 **NOTE** nfact_pp creates copies of files so downsampling is done on the copy not the original file. nfact_pp will also not change the name of the file. So 
 for example with the hcp filetree the seed will still be called 32_k even if downsampled to 10k!
 
-**WARNING** If using wtstop and stop files NFACT does not downsample these!
+**WARNING** If you give your own wtstop and stop files (``-S``) NFACT does not downsample these! The default wtstop masks are the seeds, so they are always at the seeds' resolution.
+
+Stop and wtstop masks
+=====================
+
+By default nfact_pp passes the seeds to probtrackx2 as ``--wtstop`` masks. A streamline can leave the seed it starts from, but if it later reaches a seed (including coming back to the white surface it started on) it may propagate inside it and is stopped when it leaves it. Without this, streamlines that reach the cortex carry on through grey matter into neighbouring gyri, which makes the connectivity matrices much denser. On 4 HCP subjects, wtstop and pial stop masks together cut the density of each subject's matrix from about 9% to 3%.
+
+The wtstop masks are exactly the files probtrackx2 seeds from (``nfact_pp/<subject>/seeds.txt``). Surface seeds are the ``.asc`` files that nfact_pp makes from the ``.gii`` surfaces and ROIs, because probtrackx2 needs surfaces in ASCII format. The list is written to ``nfact_pp/<subject>/files/wtstop``.
+
+There is no ``--stop`` mask by default. To change the masks:
+
+  - ``-S stop.json``: a JSON file with the keys ``stopping_mask`` and/or ``wtstop_mask``, each a list of paths (relative to the subject folder, or absolute). If ``wtstop_mask`` is left out the seeds are still used as wtstop masks; ``"wtstop_mask": []`` turns wtstop off.
+  - ``-S`` with ``--file_tree``: use the tree's ``(stopN)`` and ``(wtstopN)`` files. The ``hcp`` and ``hcp_cifti`` trees use the pial surfaces as stop masks and the white surfaces and subcortical structures as wtstop masks. If a tree has no wtstop files the seeds are used.
+  - ``--no_stop``: no stop or wtstop masks at all (the behaviour of NFACT 0.2 and earlier).
+
+Surface stop and wtstop masks must be ``.asc`` files, or probtrackx2 fails; nfact_pp exits with an error if it is given a ``.gii`` or FreeSurfer surface. Convert one with:
+
+.. code-block:: text
+
+    surf2surf -i L.white.surf.gii -o L.white.asc --outputtype=ASCII --values=L.atlasroi.shape.gii
+
+Example JSON:
+
+.. code-block:: text
+
+    {
+        "stopping_mask": ["MNINonLinear/Results/Tractography/pial.L.asc",
+                          "MNINonLinear/Results/Tractography/pial.R.asc"]
+    }
+
 
 CIFTI support
 ==============
@@ -286,7 +315,9 @@ Tractography options:
   -e, --exclusion 
     Absolute path to an exclusion mask. Will reject pathways passing through locations given by this mask.
   -S, --stop 
-    Use wtstop and stop in the tractography. Takes an absolute file path to a json file containing stop and wtstop masks, JSON keys must be stopping_mask and wtstop_mask. Argument can be used with the --filetree, in that case no json file is needed.
+    Replace the default stop masks. By default the seeds are used as wtstop masks and there is no stop mask. Give a JSON file with the keys stopping_mask and/or wtstop_mask (lists of paths, relative to the subject folder or absolute). If wtstop_mask is left out the seeds are still used; an empty list turns wtstop off. With --file_tree, -S on its own uses the tree's stop and wtstop masks. Surface masks must be .asc.
+  --no_stop 
+    Don't use any stop or wtstop masks, including the default of the seeds as wtstop masks.
   -A, --absolute 
     Treat seeds and rois as absolute paths, providing one set of seeds and rois for tractography across all subjects.
   -F, --dont_save_fdt_img 

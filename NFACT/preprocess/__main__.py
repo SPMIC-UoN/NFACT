@@ -22,6 +22,30 @@ from NFACT.config.nfact_config_functions import create_subject_list
 import os
 
 
+def stop_mask_description(arg: dict) -> str:
+    """
+    Function to describe which stop
+    masks will be used.
+
+    Parameters
+    ----------
+    arg: dict
+        processed command line arguments
+
+    Returns
+    -------
+    str: string object
+        description of the stop masks
+    """
+    if arg["no_stop"]:
+        return "none"
+    if arg["stop"] is True:
+        return "from filetree (seeds as wtstop if the tree has none)"
+    if arg["stop"]:
+        return f"from {arg['stop']} (seeds as wtstop unless given)"
+    return "seeds as wtstop"
+
+
 @cli_entry("nfact_pp")
 def nfact_pp_main(arg: dict = None):
     """
@@ -112,6 +136,21 @@ def nfact_pp_main(arg: dict = None):
         arg["stop"] = True
     if type(arg["stop"]) is list:
         arg["stop"] = arg["stop"][0]
+    arg["no_stop"] = arg.get("no_stop", False)
+    error_and_exit(
+        not (arg["no_stop"] and arg["stop"]),
+        "Unclear whether to use stop masks. Remove either --stop or --no_stop",
+    )
+    error_and_exit(
+        arg["stop"] is not True or arg["file_tree"],
+        "-S without a JSON file needs a --file_tree. Give a JSON file with the "
+        "keys stopping_mask and/or wtstop_mask",
+    )
+    if isinstance(arg["stop"], str):
+        error_and_exit(
+            os.path.isfile(arg["stop"]), f"Cannot find stop JSON file {arg['stop']}"
+        )
+    print(f"{col['darker_pink']}Stop masks:{col['reset']} {stop_mask_description(arg)}")
 
     if arg["exclusion"]:
         check_provided_img(arg["exclusion"], "Cannot find exclusion mask")

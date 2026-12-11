@@ -45,7 +45,7 @@ nfact_config ─► nfact_pp ─► nfact_decomp ─► nfact_Qc ─► nfact_dr
 | Command | Purpose | Key inputs | Writes |
 |---|---|---|---|
 | `nfact_config` | Write config files and subject lists | `-C` pipeline config, `-D` decomp config, `-s` subject list | `<-o>/nfact_config.*` |
-| `nfact_pp` | probtrackx2 `--omatrix2` per subject | `-l` subject list, `-o`, `-s` seeds, `-w` warps (std2diff diff2std), `-b` bedpostX, or `-f hcp` / `-f hcp_cifti` | `<-o>/nfact_pp/<subject>/omatrix2/` and `seeds_for_decomp.txt`, `roi_for_decomp.txt` |
+| `nfact_pp` | probtrackx2 `--omatrix2` per subject; the seeds are the `--wtstop` masks unless `-S` (custom/filetree masks) or `--no_stop` | `-l` subject list, `-o`, `-s` seeds, `-w` warps (std2diff diff2std), `-b` bedpostX, or `-f hcp` / `-f hcp_cifti` | `<-o>/nfact_pp/<subject>/omatrix2/` and `seeds_for_decomp.txt`, `roi_for_decomp.txt` |
 | `nfact_decomp` | Group average matrix, then NMF (with SSO) or ICA | `-l`, `-o`, `-s seeds.txt`, `-r roi.txt`, `-d dim`, `-a NMF\|ICA`, `-C` CIFTI | `<-o>/nfact_decomp/` |
 | `nfact_Qc` | Hitmaps and masks of the decomposition | `-n <nfact_decomp folder>`, `-d`, `-a` | `<nfact_decomp>/nfactQc/` |
 | `nfact_dr` | Dual regression of group components to subjects | `-l`, `-o`, `-s`, `-r`, `-d <nfact_decomp folder>`, `--dim`, `-a`, `-D` CIFTI | `<-o>/nfact_dr/<ALGO>/` |

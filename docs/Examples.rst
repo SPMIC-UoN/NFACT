@@ -52,6 +52,7 @@ Config File
           "ptx_options": false,
           "exclusion": false,
           "stop": false,
+          "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,
           "n_cores": 5
@@ -131,6 +132,7 @@ Config file
           "ptx_options": false,
           "exclusion": false,
           "stop": false,
+          "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,
           "n_cores": false
@@ -216,6 +218,7 @@ Config file
           "ptx_options": "/path_to/ptxopts.txt",
           "exclusion": false,
           "stop": false,
+          "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,
           "n_cores": false
@@ -298,6 +301,7 @@ Config file
           "ptx_options": "/path_to/ptxopts.txt",
           "exclusion": false,
           "stop": false,
+          "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,
           "n_cores": false
