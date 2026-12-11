@@ -108,6 +108,31 @@ class NMFsso:
         )
         return nmf_state["grey_components"], nmf_state["white_components"]
 
+    def _run_single_sparse(self, fdt_mat: object, nmf_params: dict) -> tuple:
+        """
+        Method to run NMF on a sparse matrix
+        passed to the worker directly (joblib
+        memory maps its arrays).
+
+        Parameters
+        ----------
+        fdt_mat: scipy.sparse.csr_matrix
+            matrix to decompose
+        nmf_params: dict
+            parmeters for nmf
+
+        Returns
+        -------
+        tuple: tuple object
+            grey and white components
+        """
+        nmf_params["random_state"] = None
+        nmf_state = self.nmf_decomp(nmf_params, fdt_mat)
+        nmf_state["white_components"] = thresholding(
+            nmf_state["white_components"], self.threshold
+        )
+        return nmf_state["grey_components"], nmf_state["white_components"]
+
     def _parallel_run(self) -> dict:
         """
         Method entry point for parallel run
@@ -123,6 +148,10 @@ class NMFsso:
             matter output from sso
         """
         from joblib import Parallel, delayed
+        import scipy.sparse as sps
+
+        if sps.issparse(self.fdt_mat):
+            return self._parallel_sparse_run(Parallel, delayed)
 
         self.shared_shape = self.fdt_mat.shape
         self.shared_dtype = self.fdt_mat.dtype
@@ -160,6 +189,46 @@ class NMFsso:
         self.shm.close()
         self.shm.unlink()
 
+        return nmf_sso_results
+
+    def _parallel_sparse_run(self, parallel: object, delayed: object) -> dict:
+        """
+        Method to run NMF-sso in parallel on a
+        sparse matrix. Shared memory needs a dense
+        array, so the sparse matrix goes to the
+        workers through joblib.
+
+        Parameters
+        ----------
+        parallel: object
+            joblib Parallel
+        delayed: object
+            joblib delayed
+
+        Returns
+        -------
+        dict: dictionary object
+            dict of grey and white
+            matter output from sso
+        """
+        for variable in (
+            "OMP_NUM_THREADS",
+            "MKL_NUM_THREADS",
+            "OPENBLAS_NUM_THREADS",
+            "NUMEXPR_NUM_THREADS",
+        ):
+            os.environ[variable] = "1"
+        self.n_jobs = min(self.n_jobs, self.num_int)
+        print(f"{self.col['light_pink']}")
+        results = parallel(n_jobs=self.n_jobs, verbose=10)(
+            delayed(self._run_single_sparse)(self.fdt_mat, self.nmf_params.copy())
+            for _ in range(self.num_int)
+        )
+        print(f"{self.col['reset']}\n")
+        nmf_sso_results = self._results()
+        for grey, white in results:
+            nmf_sso_results["grey"].append(grey)
+            nmf_sso_results["white"].append(white)
         return nmf_sso_results
 
     def _single_run(self) -> dict:

@@ -65,10 +65,17 @@ def nmf_gpu_run(
             white_init=H_mat,
         )
     except torch.cuda.OutOfMemoryError:
-        matrix_gb = fdt_matrix.shape[0] * fdt_matrix.shape[1] * 4 / 1e9
+        import scipy.sparse as sps
+
+        if sps.issparse(fdt_matrix):
+            matrix_gb = fdt_matrix.nnz * 16 / 1e9
+            layout = "as a sparse matrix and its transpose"
+        else:
+            matrix_gb = fdt_matrix.shape[0] * fdt_matrix.shape[1] * 4 / 1e9
+            layout = "in float32"
         error_and_exit(
             False,
-            f"GPU ran out of memory. The matrix needs {matrix_gb:.1f} GB in float32 "
+            f"GPU ran out of memory. The matrix needs {matrix_gb:.1f} GB {layout} "
             "on the GPU plus the components. Use a GPU with more memory or run on the CPU.",
         )
     except Exception as e:

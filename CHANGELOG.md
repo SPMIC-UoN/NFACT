@@ -9,6 +9,9 @@
 - hcp and hcp_cifti filetrees: (pial) entry for the 32k pial surfaces, replacing the stop/wtstop entries in Results/Tractography
 - nfact_pp checks that stop and wtstop masks exist and that surface masks are .asc before running probtrackx2
 
+- nfact_decomp keeps the group average matrix sparse when at most 25% of it is non-zero, and NMF (CPU and GPU) decomposes it sparse. The GPU holds a sparse matrix in a fraction of the memory of a dense one. Sparse group matrices are saved as average_matrix2.npz
+- The GPU NMF solver no longer writes into the initialisation arrays it is given (on the CPU device it updated them in place)
+
 ### New Features
 - nfact_pp --pial and --no_stop
 - GUI: pial surfaces field and "No stop masks" toggle on the nfact_pp tab

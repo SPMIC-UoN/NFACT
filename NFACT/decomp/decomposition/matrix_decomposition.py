@@ -221,8 +221,9 @@ def matrix_decomposition(
 
     Parameters
     ----------
-    fdt_matrix: np.ndarray
-        matrix to decompose
+    fdt_matrix: np.ndarray or scipy.sparse.csr_matrix
+        matrix to decompose. ICA needs a dense
+        matrix, so a sparse one is made dense.
     parameters: dict
         dictionary of decomp
         parameters
@@ -236,6 +237,10 @@ def matrix_decomposition(
     """
 
     if args["algo"] == "ica":
+        import scipy.sparse as sps
+
+        if sps.issparse(fdt_matrix):
+            fdt_matrix = fdt_matrix.toarray()
         components = ica_decomposition(
             fdt_matrix,
             args["components"],

@@ -35,6 +35,15 @@ By default if nfact_decomp can't save decomposition to imaging files then they w
 If nfact_decomp can't save files as ciftis (assuming the ``-cifti`` is given) then it will save files as corresponding gii/nii files depending on seed type.
 
 
+Group average matrix
+====================
+
+nfact_decomp averages the subjects' connectivity matrices (each scaled by 1e8/waytotal) into one group matrix. Averaging keeps every connection seen in any subject, so the group matrix gets denser with every subject added, even though most of the connections seen in only one subject are a few streamlines. On 4 HCP subjects the density rose from 3% for one subject to 8% for the average.
+
+The group matrix is kept sparse when at most 25% of it is non-zero, and is decomposed sparse by NMF on the CPU and the GPU. Above 25% a dense matrix uses less memory, so it is made dense as before. ICA always uses a dense matrix.
+
+The group matrix is saved in ``group_averages`` as ``average_matrix2.npz`` (sparse) or ``average_matrix2.npy`` (dense), and reused by later runs.
+
 Other decomposition options 
 ===========================
 By default nfact_decomp will threshold components to remove noise. nfact_decomp will consider noise values less than a zscore value (default is 3). 
@@ -63,7 +72,7 @@ Usage
 .. code-block:: text
 
     nfact_decomp [-h] [-hh] [-O] [-l LIST_OF_SUBJECTS][-o OUTDIR] [-G] [--seeds SEEDS] 
-    [--roi ROI] [-f CONFIG] [-a ALGO] [-d DIM] [-i ITERATIONS] [-n N_CORES] 
+    [--roi ROI] [-m MATRIX] [-f CONFIG] [-a ALGO] [-d DIM] [-i ITERATIONS] [-n N_CORES] 
     [-X NO_SSO] [-C] [-D] [-W] [-z WTA_ZTHR] [-N] [-t THRESHOLD] [-c COMPONENTS]
     [-p PCA_TYPE] [-S]
 
@@ -90,7 +99,7 @@ Decomposition inputs:
     Absolute path to a text file containing the absolute path ROI(s) paths to restrict seeding to (e.g. medial wall masks). This is not needed if seeds are not surfaces. 
     If used nfact_pp then this is the roi_for_decomp.txt file in the nfact_pp directory.
   -m, --matrix 
-    Absolute path to a previously averaged group folder. NFACT will use this matrix, average_matrix2, coords_for_fdt_matrix2, tract_space_coords and lookup_tractspace.nii.gz files in the decomposition.
+    Absolute path to a previously averaged group folder. NFACT will use this matrix, average_matrix2 (.npz sparse or .npy dense), coords_for_fdt_matrix2, tract_space_coords and lookup_tractspace.nii.gz files in the decomposition.
   -f, --config_file 
     Absolute path to a configuration file. Congifuration file provides available hyperparameters for ICA and NMF. 
     Use nfact_config -D to create a config file. Please see sckit learn documentation for NMF and FASTICA for further details

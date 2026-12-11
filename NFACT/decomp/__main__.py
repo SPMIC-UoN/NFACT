@@ -4,7 +4,6 @@ from NFACT.base.logging import NFACT_logs
 from NFACT.base.utils import Timer, colours, nprint
 from NFACT.base.signithandler import Signit_handler
 from NFACT.base.filesystem import delete_folder
-from NFACT.base.matrix_handling import save_matrix
 from NFACT.base.setup import (
     check_subject_exist,
     check_algo,
@@ -30,6 +29,9 @@ from NFACT.decomp.decomposition.matrix_decomposition import (
 from NFACT.decomp.decomposition.matrix_handling import (
     process_fdt_matrix2,
     load_previous_matrix,
+    average_matrix_file,
+    save_average_matrix,
+    prepare_matrix,
 )
 from NFACT.decomp.pipes.image_handling import (
     winner_takes_all,
@@ -70,7 +72,7 @@ def nfact_decomp_main(args: dict = None) -> None:
             f"{col['plum']}Cifti option given:{col['reset']} Seeds must be in correct order"
         )
     if args["matrix"]:
-        args["list_of_subjects"] = os.path.join(args["matrix"], "average_matrix2.npy")
+        args["list_of_subjects"] = average_matrix_file(args["matrix"])
 
     # Do argument checking
     check_arguments(args, ["list_of_subjects", "dim", "seeds", "outdir"])
@@ -126,34 +128,25 @@ def nfact_decomp_main(args: dict = None) -> None:
     matrix_time.tic()
     print_str = f"{col['pink']}NFACT Matrix:{col['reset']}"
     fdt_2_conn = None
+    save_directory = os.path.join(args["outdir"], "nfact_decomp", "group_averages")
 
     if args["matrix"]:
         nprint(f"{print_str} Loading user given matrix")
-        fdt_2_conn = load_previous_matrix(
-            os.path.join(args["matrix"], "average_matrix2.npy")
-        )
+        fdt_2_conn = load_previous_matrix(average_matrix_file(args["matrix"]))
 
-    if os.path.exists(
-        os.path.join(
-            args["outdir"], "nfact_decomp", "group_averages", "average_matrix2.npy"
-        )
-    ):
+    elif os.path.exists(average_matrix_file(save_directory)):
         nprint(f"{print_str} Loading previously saved")
-
-        fdt_2_conn = load_previous_matrix(
-            os.path.join(
-                args["outdir"], "nfact_decomp", "group_averages", "average_matrix2.npy"
-            )
-        )
+        fdt_2_conn = load_previous_matrix(average_matrix_file(save_directory))
 
     if fdt_2_conn is None:
         nprint(f"{print_str} Averaging") if group_mode else nprint(
             f"{print_str} Loading Single Matrix"
         )
-        save_directory = os.path.join(args["outdir"], "nfact_decomp", "group_averages")
-        fdt_2_conn = process_fdt_matrix2(args["ptxdir"], group_mode)
-        save_matrix(fdt_2_conn, save_directory, "average_matrix2")
+        fdt_2_conn = prepare_matrix(process_fdt_matrix2(args["ptxdir"], group_mode))
+        save_average_matrix(fdt_2_conn, save_directory)
         nprint(f"{col['pink']}Saving Matrix:{col['reset']} {save_directory}")
+    else:
+        fdt_2_conn = prepare_matrix(fdt_2_conn)
     nprint(
         f"{col['pink']}Matrix Loading Time:{col['reset']} {matrix_time.how_long()} \n"
     )

@@ -708,7 +708,7 @@ def cumulative_variance(
 
     Parameters
     ------------
-    fdt_mat: np.ndarray
+    fdt_mat: np.ndarray or scipy.sparse matrix
         orginal fdt matrix
     grey: np.ndarray
         grey matter NMF  (N x R)
@@ -722,14 +722,23 @@ def cumulative_variance(
         per_comp (how much extra variation
         is explained by adding that component)
     """
+    import scipy.sparse as sps
+
     n_components = white.shape[0]
-    ss_total = float(np.sum((fdt_mat - fdt_mat.mean()) ** 2))
     grey_matrix = grey.astype(np.float32, copy=False)
     white_matrix = white.astype(np.float32, copy=False)
-    data_matrix = fdt_mat.astype(np.float32, copy=False)
-
-    ss_V = float(np.dot(data_matrix.ravel(), data_matrix.ravel()))
-    mat_a = grey_matrix.T @ data_matrix
+    if sps.issparse(fdt_mat):
+        data_matrix = sps.csr_matrix(fdt_mat, dtype=np.float32)
+        values = data_matrix.data.astype(np.float64)
+        n_elements = data_matrix.shape[0] * data_matrix.shape[1]
+        ss_V = float(np.dot(values, values))
+        ss_total = ss_V - float(values.sum()) ** 2 / n_elements
+        mat_a = np.asarray((data_matrix.T @ grey_matrix).T)
+    else:
+        ss_total = float(np.sum((fdt_mat - fdt_mat.mean()) ** 2))
+        data_matrix = fdt_mat.astype(np.float32, copy=False)
+        ss_V = float(np.dot(data_matrix.ravel(), data_matrix.ravel()))
+        mat_a = grey_matrix.T @ data_matrix
     mat_b = grey_matrix.T @ grey_matrix
     mat_c = white_matrix @ white_matrix.T
 
