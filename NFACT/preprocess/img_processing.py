@@ -429,6 +429,102 @@ def downsample_surface_seed(
     downsample_suface(surface, high_res_sphere, low_res_sphere, seed_directory)
 
 
+def surface_side(surface: str) -> str:
+    """
+    Function to work out the hemisphere
+    of a surface from its file name
+    (e.g. sub.L.white.32k_fs_LR.surf.gii).
+
+    Parameters
+    ----------
+    surface: str
+        path to surface
+
+    Returns
+    -------
+    str: string object
+        L or R
+    """
+    name_parts = os.path.basename(surface).split(".")
+    if "L" in name_parts:
+        return "L"
+    if "R" in name_parts:
+        return "R"
+    error_and_exit(
+        False,
+        "Unable to Downsample as cannot workout if seed is left or right side",
+    )
+
+
+def high_res_sphere(filetree: object, sub: str, side: str) -> str:
+    """
+    Function to get the subject's high
+    resolution sphere from the filetree.
+
+    Parameters
+    ----------
+    filetree: object
+        filetree object with paths to
+        sphere
+    sub: str
+        path to the subject folder
+    side: str
+        L or R
+
+    Returns
+    -------
+    str: string object
+        path to the sphere
+    """
+    try:
+        return os.path.join(
+            sub,
+            filetree_get_files(filetree, os.path.basename(sub), side, "sphere"),
+        )
+    except Exception as e:
+        error_and_exit(
+            False,
+            f"Unable to find sphere in file structure due to {e}.\nUnable to downsample",
+        )
+
+
+def downsample_pial(
+    pial: str, seed: str, seed_directory: str, filetree: object, sub: str
+) -> None:
+    """
+    Function to downsample a pial surface
+    to the same mesh as its downsampled seed.
+    Needs the seed to have been downsampled
+    first, which makes the low resolution
+    spheres in seed_directory.
+
+    Parameters
+    ----------
+    pial: str
+        path to the pial surface
+    seed: str
+        path to the seed it belongs to
+    seed_directory: str
+        directory to save output in
+    filetree: object
+        filetree object with paths to
+        sphere
+    sub: str
+        path to the subject folder
+
+    Returns
+    -------
+    None
+    """
+    side = surface_side(seed)
+    downsample_suface(
+        pial,
+        high_res_sphere(filetree, sub, side),
+        os.path.join(seed_directory, f"{side}.surf.gii"),
+        seed_directory,
+    )
+
+
 def downsampling(
     seeds: list,
     rois: list,
@@ -468,29 +564,8 @@ def downsampling(
 
     for seed, roi in product(seeds, rois):
         if check_seeds_surfaces([seed]):
-            side = (
-                "L"
-                if "L" in (seed_extension := os.path.basename(seed).split("."))
-                else "R"
-                if "R" in seed_extension
-                else "U"
-            )
-            if side == "U":
-                error_and_exit(
-                    False,
-                    "Unable to Downsample as cannot workout if seed is left or right side",
-                )
-
-            try:
-                highres = os.path.join(
-                    sub,
-                    filetree_get_files(filetree, os.path.basename(sub), side, "sphere"),
-                )
-            except Exception as e:
-                error_and_exit(
-                    False,
-                    f"Unable to find sphere in file structure due to {e}.\nUnable to downsample",
-                )
+            side = surface_side(seed)
+            highres = high_res_sphere(filetree, sub, side)
             downsample_surface_seed(seed, roi, highres, side, seed_directory, nvertx)
         else:
             downsample_volume(

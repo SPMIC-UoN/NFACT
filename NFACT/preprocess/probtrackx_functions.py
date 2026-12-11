@@ -173,22 +173,21 @@ def exclsuion_mask(exclusion_path: str) -> list:
 
 
 def add_stoppage_args(
-    arg: dict, nfactpp_diretory: str, sub: str, sub_id: str, seeds_file: str
+    nfactpp_diretory: str, seeds_file: str, pial_surfaces: list
 ) -> list:
     """
     Function to add in stoppage masks
 
-    arg: dict,
-       cmd processes
+    Parameters
+    ----------
     nfactpp_diretory: str
-        path to nfactpp_directory
-    sub: str
-        path to sub dirs
-    sub_id: str
-        subject id
+        path to the subject's nfact_pp directory
     seeds_file: str
         path to the subject's seeds.txt,
-        used as the default wtstop masks
+        used as the wtstop masks
+    pial_surfaces: list
+        list of pial .asc surfaces used as
+        stop masks. Empty for none.
 
     Returns
     -------
@@ -200,11 +199,16 @@ def add_stoppage_args(
     from NFACT.preprocess.nfactpp_functions import stop_masks
 
     col = colours()
-    print(f"{col['pink']}Processing:{col['reset']} stop and wtstop files")
-    return stop_masks(arg, nfactpp_diretory, sub, sub_id, seeds_file)
+    description = "seeds as wtstop" + (
+        ", pial surfaces as stop" if pial_surfaces else ""
+    )
+    print(f"{col['pink']}Stop masks:{col['reset']} {description}")
+    return stop_masks(nfactpp_diretory, seeds_file, pial_surfaces)
 
 
-def build_probtrackx2_arguments(arg: dict, sub: str, ptx_options=False) -> list:
+def build_probtrackx2_arguments(
+    arg: dict, sub: str, ptx_options: list = False, pial_surfaces: list = None
+) -> list:
     """
     Function to build out probtrackx2 arguments
 
@@ -215,8 +219,11 @@ def build_probtrackx2_arguments(arg: dict, sub: str, ptx_options=False) -> list:
         command line
     sub: str
         subjects full path
-    output_dir: str
-        path to output directory
+    ptx_options: list
+        additional probtrackx2 options
+    pial_surfaces: list
+        pial .asc surfaces to use as
+        stop masks. Default is None
 
     Returns
     -------
@@ -259,9 +266,7 @@ def build_probtrackx2_arguments(arg: dict, sub: str, ptx_options=False) -> list:
         command.extend(exclsuion_mask(arg["exclusion"]))
     if not arg.get("no_stop"):
         command.extend(
-            add_stoppage_args(
-                arg, os.path.dirname(output_dir), sub, os.path.basename(sub), seeds
-            )
+            add_stoppage_args(os.path.dirname(output_dir), seeds, pial_surfaces)
         )
     if "waypoints" in arg.keys():
         command.extend([f"--waypoints={os.path.join(sub, arg['waypoints'])}"])

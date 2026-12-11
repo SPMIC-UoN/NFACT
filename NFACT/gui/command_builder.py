@@ -218,11 +218,18 @@ def build_pp_command(state: dict) -> list:
     if state.get("min_mask"):
         command_list.append("-mm")
     if state.get("ptx_options"):
-        command_list.extend(["-p", str(state["ptx_options"]).strip()])
+        command_list.extend(["-ptx", str(state["ptx_options"]).strip()])
     if state.get("exclusion"):
         command_list.extend(["-e", str(state["exclusion"]).strip()])
-    if state.get("stop"):
-        command_list.extend(["-S", str(state["stop"]).strip()])
+    if state.get("pial"):
+        pial_list = (
+            state["pial"]
+            if isinstance(state["pial"], list)
+            else str(state["pial"]).split()
+        )
+        if pial_list:
+            command_list.append("-p")
+            command_list.extend([str(pial_item) for pial_item in pial_list])
     if state.get("no_stop"):
         command_list.append("--no_stop")
     if state.get("add_seeds"):

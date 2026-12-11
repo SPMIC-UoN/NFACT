@@ -1,6 +1,6 @@
 from NFACT.base.utils import error_and_exit, colours
 from NFACT.base.imagehandling import check_files_are_imaging_files
-from NFACT.base.filesystem import write_to_file, load_json
+from NFACT.base.filesystem import write_to_file
 import os
 from NFACT.preprocess.nfactpp_setup import check_provided_img
 
@@ -144,6 +144,11 @@ def process_filetree_args(arg: dict, sub: str) -> dict:
         filetree_get_files(arg["file_tree"], sub, "L", "diff2std"),
     ]
     arg["bpx_path"] = filetree_get_files(arg["file_tree"], sub, "L", "bedpostX")
+    if "pial" in arg["file_tree"].template_keys() and not arg["no_stop"]:
+        arg["pial"] = [
+            filetree_get_files(arg["file_tree"], sub, hemi, "pial")
+            for hemi in ["L", "R"]
+        ]
     if arg["surface"]:
         arg["roi"] = [
             filetree_get_files(arg["file_tree"], sub, hemi, "roi")
@@ -202,39 +207,6 @@ def get_additional_seeds(files_tree: object, subject: str) -> list:
     return [
         filetree_get_files(files_tree, subject, "L", file) for file in add_seed_keys
     ]
-
-
-def get_stop_files_filestree(files_tree: object, subject: str) -> dict:
-    """
-    Function to get stopping files path
-    from filetree
-
-    Parameters
-    ----------
-    files_tree: object
-        FSL.filetree object
-    subject: str
-        str of subject
-
-    Returns
-    -------
-    dict: dictionary object
-        dict of list wtstop_mask
-        and stopping_mask
-
-    """
-    return {
-        "wtstop_mask": [
-            filetree_get_files(files_tree, subject, "L", file)
-            for file in files_tree.template_keys()
-            if "wtstop" in file
-        ],
-        "stopping_mask": [
-            filetree_get_files(files_tree, subject, "L", file)
-            for file in files_tree.template_keys()
-            if file.startswith("stop")
-        ],
-    }
 
 
 SURFACE_MASK_EXTENSIONS = (".gii", ".surf", ".white", ".pial")
@@ -332,26 +304,21 @@ def stoppage(img_file_path: str, file_directory: str, paths_dict: dict) -> list:
     return ptx_arguments
 
 
-def stop_masks(
-    arg: dict, nfactpp_diretory: str, sub: str, sub_id: str, seeds_file: str
-) -> list:
+def stop_masks(nfactpp_diretory: str, seeds_file: str, pial_surfaces: list) -> list:
     """
     Function to process stop masks.
-    The seeds are the wtstop masks unless
-    the user gives their own (-S).
+    The seeds are the wtstop masks and
+    the pial surfaces (.asc) the stop masks.
 
     Parameters
     ----------
-    arg: dict,
-       cmd processes
     nfactpp_diretory: str
-        path to nfactpp_directory
-    sub: str
-        path to sub dirs
-    sub_id: str
-        subject id
+        path to the subject's nfact_pp directory
     seeds_file: str
         path to the subject's seeds.txt
+    pial_surfaces: list
+        list of pial .asc surfaces. Empty
+        for no stop mask.
 
     Returns
     -------
@@ -359,23 +326,14 @@ def stop_masks(
         list of stop and wtstop
         arguments
     """
-    stop_files = {}
-    if isinstance(arg["stop"], str):
-        stop_files = load_json(arg["stop"])
-        error_and_exit(
-            isinstance(stop_files, dict)
-            and bool(set(stop_files) & {"stopping_mask", "wtstop_mask"}),
-            "Stop JSON file must have the key stopping_mask and/or wtstop_mask",
-        )
-    elif arg["stop"] and arg["file_tree"]:
-        stop_files = {
-            key: paths
-            for key, paths in get_stop_files_filestree(arg["file_tree"], sub_id).items()
-            if paths
-        }
-    if "wtstop_mask" not in stop_files:
-        stop_files["wtstop_mask"] = seeds_as_wtstop(seeds_file)
-    return stoppage(sub, os.path.join(nfactpp_diretory, "files"), stop_files)
+    return stoppage(
+        nfactpp_diretory,
+        os.path.join(nfactpp_diretory, "files"),
+        {
+            "stopping_mask": pial_surfaces or [],
+            "wtstop_mask": seeds_as_wtstop(seeds_file),
+        },
+    )
 
 
 def create_files_for_decomp(nfact_directory: str, seeds: list, roi: list) -> None:

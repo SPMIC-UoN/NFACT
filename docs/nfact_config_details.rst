@@ -52,7 +52,7 @@ Please check the individual modules for further details on arguments.
           "mm_res": "3",
           "ptx_options": false,
           "exclusion": false,
-          "stop": false,
+          "pial": false,
           "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,

@@ -477,7 +477,7 @@ class PPTab(BaseModuleTab):
             flag="--no_stop",
             tooltip_text=(
                 "Don't use stop or wtstop masks. By default the seeds are "
-                "used as wtstop masks."
+                "wtstop masks and pial surfaces, if given, are stop masks."
             ),
             theme_manager=self.theme_manager,
         )
@@ -487,7 +487,7 @@ class PPTab(BaseModuleTab):
         ptx_field = FileSelectorField(
             card.content_frame,
             label_text="Custom ptx_options file",
-            flag="-p",
+            flag="-ptx",
             variable=ptx_var,
             title="Select ptx_options File",
             tooltip_text="Custom probtrackx2 command line options file.",
@@ -505,20 +505,20 @@ class PPTab(BaseModuleTab):
         )
         excl_field.grid(row=2, column=0, sticky="ew", pady=(0, 4))
 
-        stop_var = self.create_string_var("stop", "")
-        stop_field = FileSelectorField(
+        pial_var = self.create_string_var("pial", "")
+        pial_field = MultiPathField(
             card.content_frame,
-            label_text="Stop masks JSON",
-            flag="-S",
-            variable=stop_var,
-            title="Select Stop Masks JSON",
+            label_text="Pial surfaces (stop masks)",
+            flag="-p",
+            variable=pial_var,
+            title="Select Pial Surfaces",
             tooltip_text=(
-                "JSON file with stopping_mask and/or wtstop_mask lists, "
-                "replacing the default of the seeds as wtstop masks. "
-                "Surface masks must be .asc."
+                "Relative paths to pial surfaces, one per surface seed in the "
+                "same order, used as stop masks. Not needed with a filetree "
+                "that has (pial)."
             ),
         )
-        stop_field.grid(row=3, column=0, sticky="ew", pady=(0, 4))
+        pial_field.grid(row=3, column=0, sticky="ew", pady=(0, 4))
 
         add_row = ttk.Frame(card.content_frame, style="Surface.TFrame")
         add_row.grid(row=4, column=0, sticky="ew", pady=(0, 4))

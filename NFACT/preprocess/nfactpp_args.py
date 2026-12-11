@@ -158,7 +158,7 @@ def nfact_pp_args() -> dict:
         """,
     )
     tractography_input.add_argument(
-        "-p",
+        "-ptx",
         "--ptx_options",
         dest="ptx_options",
         help="""
@@ -179,18 +179,18 @@ def nfact_pp_args() -> dict:
       """,
     )
     tractography_input.add_argument(
-        "-S",
-        "--stop",
-        dest="stop",
+        "-p",
+        "--pial",
+        dest="pial",
+        nargs="+",
         default=False,
-        nargs="*",
         help="""
-        Replace the default stop masks. By default the seeds are used as 
-        wtstop masks and there is no stop mask. Give a JSON file with the 
-        keys stopping_mask and/or wtstop_mask (lists of paths, relative to the 
-        subject folder or absolute). If wtstop_mask is left out the seeds are 
-        still used; an empty list turns wtstop off. With --file_tree, -S on its 
-        own uses the tree's stop and wtstop masks. Surface masks must be .asc.
+        Relative path to pial surfaces (.surf.gii), one per surface seed and 
+        in the same order, used as probtrackx2 stop masks. Each must be on 
+        the same mesh as its seed (e.g. from the same FreeSurfer or HCP run). 
+        nfact_pp applies the seed's ROI, downsamples it with the seed if 
+        --downsample is given, and converts it to .asc. With --file_tree 
+        the tree's (pial) files are used instead.
       """,
     )
     tractography_input.add_argument(
@@ -199,8 +199,8 @@ def nfact_pp_args() -> dict:
         action="store_true",
         default=False,
         help="""
-        Don't use any stop or wtstop masks, including the default of 
-        the seeds as wtstop masks.
+        Don't use any stop or wtstop masks. By default the seeds are 
+        wtstop masks and the pial surfaces, if given, are stop masks.
       """,
     )
     tractography_input.add_argument(
