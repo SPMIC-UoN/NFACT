@@ -2,8 +2,15 @@
 How nfact_decomp does decomposition 
 ====================================
 
-NFACT uses an iterative NMF process, where several NMFs (usually 20) are ran to avoid local optimas and ensure robustness. This process is called SSO (taken by icasso). The ouput is then clustered and the results used to initiate a final NMF.
-NFACT provides information on this clusters so that uses can explore robustness of connectivity patterns.
+NFACT uses an iterative NMF process, where several NMFs (usually 20, ``--iterations``) are run from random starts to avoid local optima and ensure robustness. This process is called SSO (after ICASSO, `Himberg et al. 2004 <https://doi.org/10.1016/j.neuroimage.2004.03.027>`_).
+
+1. The white matter maps from all runs are compared by Pearson correlation (negative correlations count as 0).
+2. They are clustered by average linkage hierarchical clustering, cut where there are exactly ``--dim`` clusters. A component that only appears in one run gets a cluster of its own rather than forcing other clusters to merge.
+3. Each cluster's centrotype (the map most similar to the rest of its cluster) initialises a final NMF with ``--dim`` components.
+4. The final components are ordered by stability: component 0 is the most stable cluster.
+
+The stability index of a cluster is its mean within-cluster similarity minus its mean similarity to all other components. A stable component is found in every run (a cluster of ``--iterations`` maps) with a high stability index.
+NFACT provides information on these clusters so that users can explore the robustness of connectivity patterns.
 
 Output
 ======
@@ -19,8 +26,8 @@ The iterative process produces a number of output files so users can interrogate
 Outputs:
     - similarity_matrix.tiff: A heatmap of components similairty
     - dissimilarity_matrix.tff: A heatmap of components dis-similairty 
-    - cluster_stats.tiff: Plots of stability score of clusters and number of components in a cluster
-    - cluster_stats.csv: Stability score, number of components in a cluster and cluster number in csv format
+    - cluster_stats.tiff: Plots of the stability index and number of maps in each component's cluster
+    - cluster_stats.csv: One row per output component (``component`` 0 to dim-1, in output order): the cluster it came from, number of maps in the cluster, stability index, between-cluster score, cumulative R² of the final NMF up to that component and the R² it adds
     - cluster_network.tiff: Clusters projected to a 2D plane. 
       Pale red is centroid of component of cluster, blue is components, grey is edges between all cluster and black are edges in the top 95th centile. Red lines indicate which components belong wo which cluster.
 
@@ -108,8 +115,8 @@ Decomposition options:
   -a, --algo 
     Which decomposition algorithm. Options are: NMF (default), or ICA. This is case insensitive
   -d, --dim 
-    Number of dimensions to retain after running NMF/ICA. If using NMF-sso the dimensions of the final analysis
-    won't be this. Default is 200 as this provides the best coverage for whole brain seeds. May not work for all data
+    Number of dimensions to retain after running NMF/ICA. NMF-sso clusters the runs into this many components
+    (fewer only if the runs' components cannot be told apart, which is reported). Default is 200 as this provides the best coverage for whole brain seeds. May not work for all data
   -i, --iterations 
     Number of iterations of NMF for the NMF-sso. Default is 20
   -n, --n_cores 

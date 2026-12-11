@@ -9,27 +9,25 @@ import numpy as np
 import pytest
 from NFACT.decomp.decomposition.sso.nmfsso import (
     NMFsso,
+    component_cluster_stats,
     nmf_cluster_stats_csv,
+    sso_run,
 )
 from NFACT.decomp.decomposition.sso.sso_functions import (
     CCA,
     calculate_cluster_stats,
-    calculate_elbow,
     centrotype,
     check_clustering,
     cluster_scores,
-    cluster_valid,
     clustering_components,
     clustering_linkage,
     compute_cluster_score,
     compute_similairty_matrix,
     create_stats_dict,
     cumulative_variance,
-    dendogram_cut,
     idx2centrotype,
     load_initialisation,
     projection,
-    rownorm,
     save_initialisation,
     sim2dis,
 )
@@ -58,9 +56,10 @@ from NFACT.decomp.setup.file_setup import (
 matplotlib.use("Agg")
 
 
-def test_rownorm_sim_and_dis() -> None:
+def test_similarity_and_dis() -> None:
     """
-    Function to test rownorm, similarity matrix calculation, and sim2dis conversion.
+    Function to test the similarity matrix calculation
+    (including an all-zero map) and sim2dis conversion.
 
     Parameters
     ----------
@@ -70,66 +69,83 @@ def test_rownorm_sim_and_dis() -> None:
     -------
     None
     """
-    matrix_with_zeros = np.array([[3.0, 4.0], [0.0, 0.0], [1.0, 1.0]], dtype=np.float32)
-    normalized_matrix = rownorm(matrix_with_zeros)
-    assert np.allclose(np.linalg.norm(normalized_matrix[0]), 1.0)
-    assert np.allclose(normalized_matrix[1], [0.0, 0.0])
-    assert not np.isnan(normalized_matrix).any()
-
     components = np.array(
-        [[1.0, 2.0, 3.0], [1.0, 2.1, 3.0], [10.0, 0.1, 0.2]], dtype=np.float32
+        [[1.0, 2.0, 3.0], [1.0, 2.1, 3.0], [10.0, 0.1, 0.2], [0.0, 0.0, 0.0]],
+        dtype=np.float32,
     )
     similarity_matrix = compute_similairty_matrix(components)
-    assert similarity_matrix.shape == (3, 3)
+    assert similarity_matrix.shape == (4, 4)
+    assert not np.isnan(similarity_matrix).any()
     assert np.all(similarity_matrix >= 0.0)
     assert np.all(similarity_matrix <= 1.0)
-    assert np.allclose(np.diag(similarity_matrix), 1.0)
+    assert np.allclose(np.diag(similarity_matrix)[:3], 1.0)
+    assert similarity_matrix[0, 1] > 0.99
 
     dissimilarity_matrix = sim2dis(similarity_matrix)
     assert np.allclose(dissimilarity_matrix, 1.0 - similarity_matrix)
-    assert np.allclose(np.diag(dissimilarity_matrix), 0.0)
 
 
-def test_clustering_linkage_elbow_and_dendogram_cut() -> None:
+def block_similarity(n_blocks: int, block_size: int) -> np.ndarray:
     """
-    Function to test linkage, elbow detection, and dendrogram clustering cut.
+    Similarity matrix of n_blocks clusters of
+    block_size near-identical components.
 
     Parameters
     ----------
-    None
+    n_blocks: int
+        number of clusters
+    block_size: int
+        components per cluster
+
+    Returns
+    -------
+    np.ndarray: array
+        similarity matrix
+    """
+    size = n_blocks * block_size
+    similarity = np.zeros((size, size), dtype=np.float32)
+    for block in range(n_blocks):
+        members = slice(block * block_size, (block + 1) * block_size)
+        similarity[members, members] = 0.95
+    np.fill_diagonal(similarity, 1.0)
+    return similarity
+
+
+def test_clustering_cuts_at_dim(capsys: pytest.CaptureFixture) -> None:
+    """
+    Clustering gives exactly dim clusters. A one-off
+    component takes its own cluster rather than forcing
+    distinct clusters to merge, and asking for more
+    clusters than there are components warns.
+
+    Parameters
+    ----------
+    capsys: pytest.CaptureFixture
+        captures printed output
 
     Returns
     -------
     None
     """
-    similarity_block = np.zeros((9, 9), dtype=np.float32)
-    similarity_block[0:3, 0:3] = 0.95
-    similarity_block[3:6, 3:6] = 0.95
-    similarity_block[6:9, 6:9] = 0.95
-    np.fill_diagonal(similarity_block, 1.0)
-    dissimilarity_block = sim2dis(similarity_block)
-
+    dissimilarity_block = sim2dis(block_similarity(3, 3))
     link_matrix = clustering_linkage(dissimilarity_block)
     assert link_matrix.shape[0] == 8
 
-    elbow_point = calculate_elbow(link_matrix[:, 2])
-    assert elbow_point >= 0.0
+    partition = clustering_components(dissimilarity_block, dim=3)
+    assert partition.max() == 3
+    for block in range(3):
+        assert len(set(partition[block * 3 : block * 3 + 3])) == 1
 
-    valid_partition = np.array([1, 1, 1, 2, 2, 2, 3, 3, 3])
-    assert cluster_valid(valid_partition, dim=3) is True
+    with_outlier = np.ones((10, 10), dtype=np.float32) * 0.0
+    with_outlier[:9, :9] = block_similarity(3, 3)
+    with_outlier[9, 9] = 1.0
+    partition = clustering_components(sim2dis(with_outlier), dim=4)
+    assert partition.max() == 4
+    assert sorted(np.bincount(partition)[1:].tolist()) == [1, 3, 3, 3]
 
-    singleton_partition = np.array([1, 1, 1, 2, 3, 4, 5, 6, 7])
-    assert cluster_valid(singleton_partition, dim=3) is False
-
-    single_cluster_partition = np.array([1, 1, 1, 1, 1, 1, 1, 1, 1])
-    assert cluster_valid(single_cluster_partition, dim=3) is False
-
-    clusters_found = dendogram_cut(link_matrix, elbow_point, dim=3)
-    assert clusters_found is not None
-    assert len(np.unique(clusters_found)) == 3
-
-    direct_clusters = clustering_components(dissimilarity_block, dim=3)
-    assert direct_clusters is not None
+    partition = clustering_components(dissimilarity_block, dim=20)
+    assert partition.max() < 20
+    assert "fewer than --dim 20" in capsys.readouterr().out
 
 
 def test_centrotype_and_idx2centrotype() -> None:
@@ -393,12 +409,18 @@ def test_sso_plotting_and_cluster_stats_csv(tmp_path: Path) -> None:
         "number_in_cluster": np.array([2, 2]),
         "internal_score": np.array([0.7, 0.6]),
         "between_score": np.array([0.5, 0.4]),
-        "cumulative_r2": np.array([0.45, 0.85]),
-        "per_comp": np.array([0.45, 0.40]),
     }
+    component_stats = component_cluster_stats(
+        stats_dictionary,
+        {"cumulative_r2": np.array([0.45, 0.85]), "per_comp": np.array([0.45, 0.40])},
+    )
     stats_csv_file = tmp_path / "cluster_stats.csv"
-    nmf_cluster_stats_csv(stats_dictionary, str(tmp_path))
+    nmf_cluster_stats_csv(component_stats, str(tmp_path))
     assert stats_csv_file.exists()
+    assert stats_csv_file.read_text().splitlines()[0] == (
+        "component,cluster,number_in_cluster,stability_index,"
+        "between_score,cumulative_r2,r2_added"
+    )
 
     stats_plot_file = tmp_path / "stats_plot.tiff"
     plot_cluster_stats(stats_dictionary, str(stats_plot_file))
@@ -530,3 +552,67 @@ def test_decomp_file_setup_and_save_components(tmp_path: Path) -> None:
         decomp_base_folder / "components" / "NMF" / "decomp" / "G_NMF_dim2.npy"
     )
     assert saved_decomp_gm.exists()
+
+
+def test_sso_run_end_to_end(tmp_path: Path) -> None:
+    """
+    sso_run on a matrix with three planted components
+    returns dim components, ordered from most to least
+    stable, with one cluster_stats.csv row per component.
+    The runs' white matter maps are not thresholded.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    random_generator = np.random.default_rng(3)
+    grey_true = random_generator.random((60, 3)) * (
+        random_generator.random((60, 3)) > 0.5
+    )
+    white_true = np.zeros((3, 90))
+    for component in range(3):
+        white_true[component, component * 30 : (component + 1) * 30] = 1.0
+    matrix = (grey_true @ white_true + 0.01 * random_generator.random((60, 90))).astype(
+        np.float32
+    )
+    nmf_parameters = {
+        "n_components": 3,
+        "max_iter": 300,
+        "init": "random",
+        "random_state": None,
+        "alpha_W": 0.0,
+    }
+    runs = NMFsso(matrix, 4, nmf_parameters, n_jobs=1, gpu=False).run()
+    assert all(
+        (white >= 0).all() and (white > 0).mean() > 0.3 for white in runs["white"]
+    )
+
+    (tmp_path / "nfact_decomp" / "sso_output").mkdir(parents=True)
+    args = {
+        "iterations": 4,
+        "n_cores": 1,
+        "gpu": False,
+        "dim": 3,
+        "cluster_save": False,
+        "initialisation_matrices": False,
+        "outdir": str(tmp_path),
+    }
+    result = sso_run(
+        matrix, nmf_parameters.copy(), args, {"light_pink": "", "reset": ""}
+    )
+    assert result["white_components"].shape == (3, 90)
+    assert result["grey_components"].shape == (60, 3)
+
+    import pandas as pd
+
+    stats = pd.read_csv(tmp_path / "nfact_decomp" / "sso_output" / "cluster_stats.csv")
+    assert stats["component"].tolist() == [0, 1, 2]
+    assert stats["number_in_cluster"].tolist() == [4, 4, 4]
+    assert np.all(np.diff(stats["stability_index"]) <= 1e-12)
+    assert np.all(np.diff(stats["cumulative_r2"]) >= -1e-9)
+    assert stats["cumulative_r2"].iloc[-1] > 0.95

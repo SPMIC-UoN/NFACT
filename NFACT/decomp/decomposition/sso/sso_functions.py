@@ -190,44 +190,26 @@ def projection(dis) -> np.ndarray:
     return CCA(dis).run()
 
 
-def rownorm(nmf_mat: np.ndarray):
-    """
-    Normalise rows for clustering
-
-    Parameters
-    ----------
-    nmf_mat: np.ndarray
-        nmf matrix to normalise
-        on
-
-    Returns
-    -------
-    nmf_mat: np.ndarray
-        nmf matrix normalised
-    """
-    norms = np.linalg.norm(nmf_mat, axis=1, keepdims=True)
-    norms[norms == 0] = 1
-    return nmf_mat / norms
-
-
 def compute_similairty_matrix(components: np.ndarray) -> np.ndarray:
     """
     Function to compute similarity across NMF components
-    from multiple runs.
+    from multiple runs: the Pearson correlation between
+    white matter maps, with negative values set to 0.
 
     Parameters
     ----------
     components: np.ndarray
-        out from NMF sso
+        out from NMF sso (components x tract)
 
     Returns
     -------
     sim: np.ndarray
         similarity matrix
     """
-
-    normalised_mat = rownorm(components)
-    sim = np.corrcoef(normalised_mat)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        sim = np.corrcoef(components)
+    # A constant map has no correlation with anything
+    np.nan_to_num(sim, copy=False)
     np.clip(sim, 0, 1, out=sim)
     return sim
 
@@ -432,120 +414,37 @@ def clustering_linkage(dis: np.ndarray) -> np.ndarray:
     return linkage(dis_flatened, method="average")
 
 
-def calculate_elbow(merge_dist: np.ndarray) -> float:
-    """
-    Function to get point
-
-    Parameters
-    ----------
-    merge_dist: np.ndarray
-        merging distance array
-        for clusters
-
-    Returns
-    --------
-    float: float value
-        elbow point
-    """
-    x_coords = merge_dist
-    y_coords = np.arange(merge_dist.shape[0])
-
-    # Convert to 3D (z=0)
-    start_point = np.array([x_coords[0], y_coords[0], 0.0])
-    end_point = np.array([x_coords[-1], y_coords[-1], 0.0])
-
-    distances = []
-    for x_coords_point, y_coords_point in zip(x_coords, y_coords):
-        moving_point = np.array([x_coords_point, y_coords_point, 0.0])
-
-        # Distance to the line in 3D; z components are all zero
-        dist = np.linalg.norm(
-            np.cross(end_point - start_point, moving_point - start_point)
-        ) / np.linalg.norm(end_point - start_point)
-        distances.append(dist)
-
-    distances = np.array(distances)
-    knee_index = np.argmax(distances)
-    return x_coords[knee_index]
-
-
-def cluster_valid(cluster_partition: np.ndarray, dim: int) -> bool:
-    """
-    Function to ascertain if a cluster
-    partition is all a single cluster
-    or has any singletons
-
-    Parameters
-    ----------
-    cluster_partition: np.ndarray
-        clustuster partition
-
-    Returns
-    -------
-    bool: boolean
-        bool of True no singletons
-        or False if it is
-    """
-    clusters, counts = np.unique(cluster_partition, return_counts=True)
-    if np.any(counts == 1) or len(clusters) == 1:
-        return False
-    if clusters.max() > dim:
-        return False
-    return True
-
-
-def dendogram_cut(link_mat: np.ndarray, elbow_height: float, dim: int) -> np.ndarray:
-    """
-    Function to cut the dendogram at set point.
-
-    Parameters
-    ----------
-    link_mat: np.ndarray
-        linkage matrix
-    elbow_height: float
-        elbow point to use
-        as starting point
-
-    Returns
-    -------
-    np.ndarray: array
-        array of labels
-    """
-    from scipy.cluster.hierarchy import fcluster
-
-    intial_run = fcluster(link_mat, t=elbow_height, criterion="distance")
-    if cluster_valid(intial_run, dim):
-        return intial_run
-
-    merge_heights = np.sort(np.unique(link_mat))
-    start_idx = np.searchsorted(merge_heights, elbow_height)
-
-    for height in merge_heights[start_idx:]:
-        part = fcluster(link_mat, t=height, criterion="distance")
-
-        if cluster_valid(part, dim):
-            return part
-
-
 def clustering_components(dis: np.ndarray, dim: int) -> np.ndarray:
     """
-    Function to cluster components
+    Function to cluster components from all
+    runs into dim clusters, cutting the average
+    linkage dendrogram where it has dim clusters
+    (as ICASSO does, Himberg et al. 2004).
 
     Parameters
     ----------
     dis: np.ndarray
        dis-similairty matrix
+    dim: int
+        number of clusters (components)
 
     Returns
     --------
     np.ndarray: array
-       a partition array
+       cluster labels 1 to n_clusters
     """
-    zlink = clustering_linkage(dis)
-    merge_distance = zlink[:, 2]
-    elbow = calculate_elbow(merge_distance)
+    from scipy.cluster.hierarchy import fcluster
 
-    return dendogram_cut(zlink, elbow, dim)
+    partition = fcluster(clustering_linkage(dis), t=dim, criterion="maxclust")
+    error_and_exit(partition.size > 0, "Clustering Failed. Please check Num of dims")
+    n_clusters = int(partition.max())
+    if n_clusters < dim:
+        col = colours()
+        print(
+            f"{col['red']}Warning: components from the runs only form "
+            f"{n_clusters} distinct clusters, fewer than --dim {dim}{col['reset']}"
+        )
+    return partition
 
 
 def check_clustering(n_clusters: int, partition: np.ndarray, sim: np.ndarray) -> None:

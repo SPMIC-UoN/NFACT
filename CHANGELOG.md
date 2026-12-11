@@ -11,6 +11,9 @@
 
 - nfact_decomp keeps the group average matrix sparse when at most 25% of it is non-zero, and NMF (CPU and GPU) decomposes it sparse. The GPU holds a sparse matrix in a fraction of the memory of a dense one. Sparse group matrices are saved as average_matrix2.npz
 - fdt_matrix2 files (.dot and .dot.lz4) are parsed in parallel worker processes (up to 16, within the cores the job may use), about 3x faster than before on a 2.2 GB HCP matrix, and built straight into CSR. Used by nfact_decomp and nfact_dr
+- NMF-sso now returns --dim components. Previously the clustering cut at an elbow and then merged clusters until none had a single member, so one component seen in only one run could merge distinct components (dim 75 on HCP data gave 46 components, saved as dim75, with R² 0.42 vs 0.52 for a single NMF). The dendrogram is now cut at exactly --dim clusters, as in ICASSO
+- NMF-sso runs are no longer z-thresholded before clustering (z > 2 on the GPU but z > 3 on the CPU), and the final NMF starts from the unthresholded centrotypes. The GPU solver cannot move a zero in its starting point, so the thresholded start (99% zeros) locked the final white matter maps to one run's thresholded support
+- NMF-sso components are ordered by stability (component 0 most stable); cluster_stats.csv has one row per output component, including the stability index and cumulative R² in output order
 - nfact pipeline: a config file with an empty seed list and a file_tree no longer crashes with IndexError
 - The GPU NMF solver no longer writes into the initialisation arrays it is given (on the CPU device it updated them in place)
 
