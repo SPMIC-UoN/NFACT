@@ -84,16 +84,6 @@ def nfactdr_args() -> dict:
         Save GM as cifti dscalar. 
         Seeds must be left and right surfaces with an optional nifti for subcortical structures""",
     )
-    dr_args.add_argument(
-        "-t",
-        "--threshold",
-        dest="threshold",
-        default=0,
-        help="""
-        Value at which to threshold Components
-        at. Default is not to do thresholding.
-        """,
-    )
 
     parallel_args(base_args, col, "To parallelize dual regression")
     cluster_args(base_args, col)

@@ -38,7 +38,6 @@ from NFACT.decomp.pipes.image_handling import (
     save_images,
     save_components_to_disk,
 )
-from NFACT.base.matrix_handling import thresholding_components
 from NFACT.decomp.setup.arg_check import process_command_args
 
 
@@ -179,15 +178,6 @@ def nfact_decomp_main(args: dict = None) -> None:
             args["roi"],
             args["cifti"],
         )
-    components = thresholding_components(
-        int(args["threshold"]),
-        os.path.join(
-            args["outdir"], "nfact_decomp", "group_averages", "coords_for_fdt_matrix2"
-        ),
-        args["seeds"],
-        components,
-    )
-
     if args["disk"]:
         save_components_to_disk(
             components,

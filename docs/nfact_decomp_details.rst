@@ -53,8 +53,8 @@ The group matrix is saved in ``group_averages`` as ``average_matrix2.npz`` (spar
 
 Other decomposition options 
 ===========================
-By default nfact_decomp will threshold components to remove noise. nfact_decomp will consider noise values less than a zscore value (default is 3). 
-In some cases this might be too liberal and might need to be adjusted or turned  off by the ``-t``, ``--threshold``
+nfact_decomp saves unthresholded components. The ``-t``/``--threshold`` option has been removed: to save z-thresholded copies of the maps,
+use ``nfact_config -t`` (see :doc:`nfact_config_details`).
 
 White and Grey matter connectivity components can also be normalised with the zscore maps saved, which is useful for visualization. Normalised output coverts output into z-scores
 Winner takes all maps can be created with the brain represented by which components are the "winner" in that region. 
@@ -80,7 +80,7 @@ Usage
 
     nfact_decomp [-h] [-hh] [-O] [-l LIST_OF_SUBJECTS][-o OUTDIR] [-G] [--seeds SEEDS] 
     [--roi ROI] [-m MATRIX] [-f CONFIG] [-a ALGO] [-d DIM] [-i ITERATIONS] [-n N_CORES] 
-    [-X NO_SSO] [-C] [-D] [-W] [-z WTA_ZTHR] [-N] [-t THRESHOLD] [-c COMPONENTS]
+    [-X NO_SSO] [-C] [-D] [-W] [-z WTA_ZTHR] [-N] [-c COMPONENTS]
     [-p PCA_TYPE] [-S]
 
 General Options:
@@ -139,8 +139,6 @@ Output options:
     Winner-takes-all threshold. Default is 0
   -N, --normalise 
     Convert component values into Z scores and saves map. This is useful for visualization
-  -t, --threshold 
-    Value at which to threshold Components at. Default is to not do thresholding.
   -CS, --cluster_save 
     When doing sso save each cluster as nifti/gifti/cifti as 4D files with each 4D point as a single NMF run
   -I, --initialisation_matrices 

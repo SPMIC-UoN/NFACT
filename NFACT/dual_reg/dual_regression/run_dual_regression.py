@@ -7,7 +7,7 @@ from NFACT.dual_reg.dual_regression.dual_regression_methods import (
 )
 from NFACT.dual_reg.nfact_dr_functions import save_dual_regression_images
 from NFACT.base.utils import colours, error_and_exit, nprint, Timer
-from NFACT.base.matrix_handling import thresholding_components, normalise_components
+from NFACT.base.matrix_handling import normalise_components
 import argparse
 import os
 from NFACT.base.gpu import find_free_gpu_uuid
@@ -53,9 +53,6 @@ def cluster_mode_args() -> dict:
         "--dscalar", default=False, action="store_true", help="Save as dscalar"
     )
     parser.add_argument(
-        "--threshold", default=3, type=int, help="threshold the components"
-    )
-    parser.add_argument(
         "--normalise",
         default=False,
         action="store_true",
@@ -85,7 +82,6 @@ def dual_regression_pipeline(
     parallel: int = 1,
     components: np.ndarray = False,
     dscalar: bool = False,
-    threshold: int = 3,
     normalise: bool = False,
     use_gpu: bool = False,
     dim: int = None,
@@ -126,9 +122,6 @@ def dual_regression_pipeline(
     dscalar: bool
         save gm as dscalar.
         Default is False
-    threshold: int = 3
-        value to threshold components
-        at.
     normalise: bool = False
         save a normalised version
         of the components
@@ -194,12 +187,6 @@ def dual_regression_pipeline(
     except Exception as e:
         error_and_exit(False, f"Dual regression failed due to {e}")
 
-    dr_results = thresholding_components(
-        int(threshold),
-        os.path.join(fdt_path, "coords_for_fdt_matrix2"),
-        seeds,
-        dr_results,
-    )
     if normalise:
         normalised = normalise_components(
             dr_results["grey_components"], dr_results["white_components"]
@@ -245,7 +232,6 @@ if __name__ == "__main__":
         roi=args["roi"],
         parallel=args["parallel"],
         dscalar=args["dscalar"],
-        threshold=args["threshold"],
         normalise=args["normalise"],
         use_gpu=args["gpu"],
         dim=args["dim"],

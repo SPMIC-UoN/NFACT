@@ -187,16 +187,6 @@ def nfact_decomp_args() -> dict:
         """,
     )
     output_args.add_argument(
-        "-t",
-        "--threshold",
-        dest="threshold",
-        default=0,
-        help="""
-        Value at which to threshold Components
-        at. Default is to not do thresholding.
-        """,
-    )
-    output_args.add_argument(
         "-CS",
         "--cluster_save",
         dest="cluster_save",

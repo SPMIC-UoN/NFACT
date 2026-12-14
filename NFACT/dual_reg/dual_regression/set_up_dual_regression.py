@@ -55,7 +55,6 @@ def build_cluster_command(
     seeds: str,
     sub_id: str,
     roi: str,
-    threshold_val: str,
     parallel: str,
     normalise: bool,
     dscalar: bool,
@@ -84,8 +83,6 @@ def build_cluster_command(
         subject id
     roi: str
         rois to use
-    threshold_val: str
-        value to threshold components at
     parallel: str
         number of parallelizations.
     normalise: bool
@@ -124,8 +121,6 @@ def build_cluster_command(
         str(sub_id),
         "--roi",
         *roi,
-        "--threshold",
-        str(threshold_val),
     ]
     if parallel:
         command.extend(["--parallel", str(parallel)])
@@ -193,7 +188,6 @@ def submit_to_cluster(args: dict, paths: dict) -> list:
             args["seeds"],
             sub_id,
             args["roi"],
-            args["threshold"],
             args["n_cores"],
             args["normalise"],
             args["cifti"],
@@ -288,7 +282,6 @@ def run_locally(args: dict, paths: dict) -> None:
             components=components,
             use_gpu=args["gpu"],
             dscalar=args["cifti"],
-            threshold=args["threshold"],
             normalise=args["normalise"],
             dim=args.get("dim"),
         )

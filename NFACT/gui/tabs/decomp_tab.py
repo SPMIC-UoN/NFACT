@@ -587,22 +587,6 @@ class DecompTab(BaseModuleTab):
         row_thr = ttk.Frame(card.content_frame, style="Surface.TFrame")
         row_thr.grid(row=1, column=0, sticky="ew", pady=(4, 2))
 
-        thr_var = self.create_string_var("threshold", "")
-        thr_container = ttk.Frame(row_thr, style="Surface.TFrame")
-        thr_container.pack(side="left", padx=(0, 20))
-
-        thr_label = FieldLabel(
-            thr_container,
-            text="Threshold",
-            flag="-t",
-            tooltip_text="Z-score threshold for component thresholding.",
-        )
-        thr_label.pack(side="left", padx=(0, 6))
-        thr_entry = ttk.Entry(
-            thr_container, textvariable=thr_var, width=6, style="TEntry"
-        )
-        thr_entry.pack(side="left")
-
         wta_save_var = self.create_bool_var("wta_save", False)
         toggle_wta_save = create_toggle(
             row_thr,

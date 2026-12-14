@@ -512,15 +512,15 @@ def threshold_columns(data: np.ndarray, zscore: float) -> np.ndarray:
 
 
 def thresholding_components(
-    threshold_val: int, path_to_coords: str, seeds: list, components: dict
+    threshold_val: float, path_to_coords: str, seeds: list, components: dict
 ) -> dict:
     """
     Function wrapper around thresholding components.
 
     Parameters
     ----------
-    threshold_val: int
-        threshold value
+    threshold_val: float
+        z score threshold value. 0 means no thresholding
     path_to_coords: str
         path to coords file
     seeds: list

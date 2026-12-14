@@ -289,12 +289,36 @@ def white_component(
         array of white matter component
         from the volume
     """
+    return white_component_from_file(
+        component_files(component_dir, "W", dim)[0], group_averages_dir
+    )
+
+
+def white_component_from_file(white_file: str, group_averages_dir: str) -> np.ndarray:
+    """
+    Function to load a white matter component
+    file back into matrix form
+    (components x tract space voxels).
+
+    Parameters
+    ----------
+    white_file: str
+        path to a W_ component volume
+    group_averages_dir: str
+        path to group averages directory
+
+    Returns
+    -------
+    np.darray: np.array
+        array of white matter component
+        from the volume
+    """
     import nibabel as nb
 
     lookup_vol = nb.load(
         os.path.join(group_averages_dir, "lookup_tractspace_fdt_matrix2.nii.gz")
     )
-    white_matter = nb.load(component_files(component_dir, "W", dim)[0])
+    white_matter = nb.load(white_file)
     return vol2mat(
         white_matter.get_fdata(dtype=np.float32),
         np.rint(lookup_vol.get_fdata()).astype(np.int64),
@@ -517,8 +541,38 @@ def grey_components(
     np.ndarray: np.array
         grey matter components array
     """
-    grey_matter = component_files(decomp_dir, "G", dim)
-    sorted_components = reorder_file_inputs(seeds[0], grey_matter)
+    return grey_components_from_files(
+        component_files(decomp_dir, "G", dim), seeds, group_averages, mw
+    )
+
+
+def grey_components_from_files(
+    grey_files: list, seeds: list, group_averages: str, mw: list
+) -> np.ndarray:
+    """
+    Function to load grey matter component
+    files back into matrix form
+    (seed elements x components), in the
+    row order of coords_for_fdt_matrix2.
+
+    Parameters
+    ----------
+    grey_files: list
+        list of G_ component files: one CIFTI
+        or one file per seed
+    seeds: list
+        list of seeds paths
+    group_averages: str
+        str to group averages directory
+    mw: list
+        list of medial wall files
+
+    Returns
+    -------
+    np.ndarray: np.array
+        grey matter components array
+    """
+    sorted_components = reorder_file_inputs(seeds[0], grey_files)
     # Needed if mw are not given
     try:
         mw = reorder_file_inputs(seeds[0], mw)

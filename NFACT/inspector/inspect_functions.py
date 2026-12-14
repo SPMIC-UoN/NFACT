@@ -508,9 +508,12 @@ def inspect_dr(directory: str) -> dict:
                 subject for (subject, _), files in found.items() if "white" not in files
             ),
             "normalised": os.path.isdir(os.path.join(algo_dir, "normalised")),
+            "thresholded": os.path.isdir(os.path.join(algo_dir, "thresholded")),
             "example": examples,
             "other_folders": [
-                name for name in list_dirs(algo_dir) if name != "normalised"
+                name
+                for name in list_dirs(algo_dir)
+                if name not in ("normalised", "thresholded")
             ],
         }
     return {

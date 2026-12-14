@@ -71,7 +71,6 @@ Please check the individual modules for further details on arguments.
           "wta": false,
           "wta_zthr": "0.0",
           "normalise": false,
-          "threshold": "3",
           "components": "1000",
           "pca_type": "pca",
           "sign_flip": true
@@ -79,7 +78,6 @@ Please check the individual modules for further details on arguments.
       "nfact_dr": {
           "normalise": false,
           "cifti": false,
-          "threshold": "3",
           "n_cores": false
       },
       "nfact_qc": {
@@ -144,12 +142,37 @@ To zip files::
 
   nfact_config -z /path/to/nfact_pp
 
+Thresholding component maps
+===========================
+nfact_decomp and nfact_dr save unthresholded component maps. nfact_config can save z-thresholded copies of them, for display or for
+analyses that need maps with the low values removed. The original maps are not changed.
+
+Give an nfact_decomp folder, an nfact_dr folder, or an NFACT output folder holding both::
+
+  nfact_config -t /path/to/nfact --zscore 2
+
+Each component is thresholded at its mean + z * standard deviation, and values below that are set to zero. White matter maps use
+the mean and standard deviation over the tract space; grey matter maps use them within each seed (each hemisphere and each
+subcortical structure separately). This is the thresholding that the removed ``nfact_decomp -t`` and ``nfact_dr -t`` options did.
+
+The seeds and ROIs are read from the stage's logs, and the tract space and seed coordinates from ``nfact_decomp/group_averages``.
+The thresholded maps keep the format of the originals and are saved to:
+
+- ``nfact_decomp/components/<ALGO>/thresholded/``, e.g. ``W_NMF_thr2_dim100.nii.gz`` and ``G_NMF_thr2_dim100.dscalar.nii``
+- ``nfact_dr/<ALGO>/thresholded/``, e.g. ``W_sub01_thr2_dim100.nii.gz``
+
+A z of 2.5 is written ``thr2p5``. Every dimension and algorithm found is thresholded unless ``--dim`` or ``--algo`` is given.
+
+NMF maps are already sparse: on HCP data at dim 75, 97% of each white matter map is below 1% of its peak, and a z of 2 removes
+about 30% of each map's weight. Keep the unthresholded maps for dual regression and statistics.
+
 Usage
 =====
 
 .. code-block:: text
     
-    nfact_config [-h] [-C] [-D] [-s SUBJECT_LIST] [-z ZIP] [-o OUTPUT_DIR] [-f FILE_NAME]
+    nfact_config [-h] [-C] [-D] [-s SUBJECT_LIST] [-z ZIP] [-t THRESHOLD] [--zscore ZSCORE]
+                 [--dim DIM] [--algo ALGO] [-o OUTPUT_DIR] [-f FILE_NAME]
 
 options:
   -h, --help 
@@ -162,6 +185,14 @@ options:
     Creates a subject list from a given directory Needs path to subjects directory. If ran inside an nfact_pp directory will make a subject list for decompoisition (adds on omatrix2 to file paths)
   -z, --zip 
     Zip fdt matrices from nfact_pp to save space. Needs a path to a nfact_pp directory
+  -t, --threshold
+    Save z-thresholded copies of the component maps. Needs a path to an nfact_decomp folder, an nfact_dr folder or an NFACT output folder holding both. The original maps are not changed.
+  --zscore
+    Z score to threshold at with -t/--threshold. Default is 2
+  --dim
+    Only threshold this dimension with -t/--threshold. Default is every dimension found
+  --algo
+    Only threshold this algorithm (NMF or ICA) with -t/--threshold. Default is both
   -o, --output_dir 
     File path of where to save config file
   -f, --file_name 

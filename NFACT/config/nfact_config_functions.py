@@ -70,6 +70,47 @@ def nfact_config_args() -> dict:
         """,
     )
     args.add_argument(
+        "-t",
+        "--threshold",
+        dest="threshold",
+        default=False,
+        help="""
+        Save z-thresholded copies of the component maps.
+        Needs a path to an nfact_decomp folder, an nfact_dr
+        folder or an NFACT output folder holding both.
+        Each component is thresholded at mean + z * std
+        (white matter over the tract space, grey matter
+        within each seed) and saved to a thresholded
+        folder. The original maps are not changed.
+        """,
+    )
+    args.add_argument(
+        "--zscore",
+        dest="zscore",
+        default=2.0,
+        type=float,
+        help="Z score to threshold at with -t/--threshold. Default is 2",
+    )
+    args.add_argument(
+        "--dim",
+        dest="dim",
+        default=None,
+        type=int,
+        help="""
+        Only threshold this dimension with -t/--threshold.
+        Default is every dimension found
+        """,
+    )
+    args.add_argument(
+        "--algo",
+        dest="algo",
+        default=None,
+        help="""
+        Only threshold this algorithm (NMF or ICA)
+        with -t/--threshold. Default is both
+        """,
+    )
+    args.add_argument(
         "-o",
         "--output_dir",
         dest="output_dir",
@@ -393,13 +434,14 @@ def check_arguments(args: dict) -> None:
     None
     """
 
-    arg_type = ["decomp_only", "config", "subject_list"]
+    arg_type = ["decomp_only", "config", "subject_list", "zip", "threshold"]
     matching = [arg for arg in args.keys() if arg in arg_type and args[arg]]
     if len(matching) > 1:
         error_and_exit(
             False,
             f"""Multiple arguments were given {matching}. 
-Please specify either --decomp --config or --subject_list only""",
+Please specify only one of --config, --decomp_only, --subject_list,
+--zip or --threshold""",
             False,
         )
 

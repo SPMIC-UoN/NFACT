@@ -70,7 +70,6 @@ Config File
           "wta": false,
           "wta_zthr": "0.0",
           "normalise": false,
-          "threshold": "3",
           "components": "1000",
           "pca_type": "pca",
           "sign_flip": true
@@ -78,7 +77,6 @@ Config File
       "nfact_dr": {
           "normalise": false,
           "cifti": false,
-          "threshold": "3",
           "n_cores": 10
       },
       "nfact_qc": {
@@ -150,7 +148,6 @@ Config file
           "wta": false,
           "wta_zthr": "0.0",
           "normalise": true,
-          "threshold": "3",
           "components": "1000",
           "pca_type": "pca",
           "sign_flip": true
@@ -158,7 +155,6 @@ Config file
       "nfact_dr": {
           "normalise": true,
           "cifti": true,
-          "threshold": "3",
           "n_cores": 10
       },
       "nfact_qc": {
@@ -236,7 +232,6 @@ Config file
           "wta": false,
           "wta_zthr": "0.0",
           "normalise": true,
-          "threshold": "0",
           "components": "1000",
           "pca_type": "pca",
           "sign_flip": true
@@ -244,7 +239,6 @@ Config file
       "nfact_dr": {
           "normalise": false,
           "cifti": false,
-          "threshold": "0",
           "n_cores": false
       },
       "nfact_qc": {
@@ -319,7 +313,6 @@ Config file
           "wta": false,
           "wta_zthr": "0.0",
           "normalise": true,
-          "threshold": "0",
           "components": "1000",
           "pca_type": "pca",
           "sign_flip": true
@@ -327,7 +320,6 @@ Config file
       "nfact_dr": {
           "normalise": false,
           "cifti": false,
-          "threshold": "0",
           "n_cores": false
       },
       "nfact_qc": {

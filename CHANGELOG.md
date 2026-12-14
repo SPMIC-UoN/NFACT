@@ -16,10 +16,14 @@
 - NMF-sso components are ordered by stability (component 0 most stable); cluster_stats.csv has one row per output component, including the stability index and cumulative R² in output order
 - nfact pipeline: a config file with an empty seed list and a file_tree no longer crashes with IndexError
 - The GPU NMF solver no longer writes into the initialisation arrays it is given (on the CPU device it updated them in place)
+- nfact_decomp -t/--threshold and nfact_dr -t/--threshold are removed: both always save unthresholded maps. NMF maps are already sparse (on HCP data at dim 75, 97% of each white matter map is below 1% of its peak), and a z of 2 removed about 30% of each map's weight. Old config files with a threshold entry for nfact_decomp or nfact_dr still run; the entry is ignored
 
 ### New Features
 - nfact_pp --pial and --no_stop
 - GUI: pial surfaces field and "No stop masks" toggle on the nfact_pp tab
+- nfact_config -t/--threshold saves z-thresholded copies of the nfact_decomp and/or nfact_dr maps in a thresholded folder (e.g. W_NMF_thr2_dim75.nii.gz), leaving the originals unchanged. It thresholds as the removed -t options did (each component at mean + z * std, white matter over the tract space, grey matter within each seed), with --zscore (default 2), --dim and --algo. Seeds and ROIs are read from the logs
+- GUI: "Threshold Maps (-t)" action on the nfact_config tab
+- `register_outdir(path, recursive=True)` lets a command list output files in sub-folders in its --json summary
 
 ## 10/12/2026
 
