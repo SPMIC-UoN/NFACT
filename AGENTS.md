@@ -44,9 +44,9 @@ nfact_config ─► nfact_pp ─► nfact_decomp ─► nfact_Qc ─► nfact_dr
 
 | Command | Purpose | Key inputs | Writes |
 |---|---|---|---|
-| `nfact_config` | Write config files and subject lists | `-C` pipeline config, `-D` decomp config, `-s` subject list | `<-o>/nfact_config.*` |
-| `nfact_pp` | probtrackx2 `--omatrix2` per subject | `-l` subject list, `-o`, `-s` seeds, `-w` warps (std2diff diff2std), `-b` bedpostX, or `-f hcp` / `-f hcp_cifti` | `<-o>/nfact_pp/<subject>/omatrix2/` and `seeds_for_decomp.txt`, `roi_for_decomp.txt` |
-| `nfact_decomp` | Group average matrix, then NMF (with SSO) or ICA | `-l`, `-o`, `-s seeds.txt`, `-r roi.txt`, `-d dim`, `-a NMF\|ICA`, `-C` CIFTI | `<-o>/nfact_decomp/` |
+| `nfact_config` | Write config files and subject lists; save thresholded copies of component maps | `-C` pipeline config, `-D` decomp config, `-s` subject list, `-t <folder> --zscore z` threshold | `<-o>/nfact_config.*`; `-t`: `thresholded/` folders |
+| `nfact_pp` | probtrackx2 `--omatrix2` per subject; the seeds are `--wtstop` masks and `-p/--pial` surfaces (or a filetree `(pial)`) are `--stop` masks; `--no_stop` turns both off | `-l` subject list, `-o`, `-s` seeds, `-w` warps (std2diff diff2std), `-b` bedpostX, or `-f hcp` / `-f hcp_cifti` | `<-o>/nfact_pp/<subject>/omatrix2/` and `seeds_for_decomp.txt`, `roi_for_decomp.txt` |
+| `nfact_decomp` | Group average matrix (kept sparse when ≤ 25% non-zero), then NMF (with SSO) or ICA | `-l`, `-o`, `-s seeds.txt`, `-r roi.txt`, `-d dim`, `-a NMF\|ICA`, `-C` CIFTI | `<-o>/nfact_decomp/` |
 | `nfact_Qc` | Hitmaps and masks of the decomposition | `-n <nfact_decomp folder>`, `-d`, `-a` | `<nfact_decomp>/nfactQc/` |
 | `nfact_dr` | Dual regression of group components to subjects | `-l`, `-o`, `-s`, `-r`, `-d <nfact_decomp folder>`, `--dim`, `-a`, `-D` CIFTI | `<-o>/nfact_dr/<ALGO>/` |
 | `nfact_stats loadings` | Subject-to-group similarity per component | `-n <nfact_decomp folder>`, `-l <dr subject list>`, `-o`, `-d`, `-a` | `<-o>/nfact_stats/{G,W}_component_loadings.csv` |
@@ -91,10 +91,11 @@ A subject list is a text file with one absolute subject folder per line. Create 
 │   ├── components/<ALGO>/decomp/      G_<ALGO>_dim<N>.<ext>, W_<ALGO>_dim<N>.nii.gz
 │   ├── components/<ALGO>/normalised/  G_<ALGO>_norm_dim<N>…, W_<ALGO>_norm_dim<N>…   (-N)
 │   ├── components/<ALGO>/WTA/         G_<ALGO>_WTA_dim<N>…, W_<ALGO>_WTA_dim<N>…     (-W)
+│   ├── components/<ALGO>/thresholded/ G_<ALGO>_thr<z>_dim<N>…, W_<ALGO>_thr<z>_dim<N>… (nfact_config -t)
 │   ├── group_averages/                average matrix, coords, lookup_tractspace
 │   ├── nfactQc/                       hitmaps and masks
 │   └── logs/                          one log per run; the "Input arguments" JSON block records every parameter
-├── nfact_dr/<ALGO>/                   G_<subject>_dim<N>…, W_<subject>_dim<N>.nii.gz, normalised/
+├── nfact_dr/<ALGO>/                   G_<subject>_dim<N>…, W_<subject>_dim<N>.nii.gz, normalised/, thresholded/
 └── nfact_stats/                       component loadings, statsmaps, *_definitions.csv
 ```
 
@@ -111,7 +112,7 @@ A subject list is a text file with one absolute subject folder per line. Create 
 
 ## Thresholds and data conventions
 
-- `nfact_decomp -t <z>` z-thresholds components to remove noise. The default is 0, which means no thresholding.
+- `nfact_decomp` and `nfact_dr` save unthresholded maps. `nfact_config -t <folder> --zscore <z>` (default 2) saves thresholded copies to `thresholded/` folders: each component at mean + z * std, white matter over the tract space, grey matter within each seed. Downstream commands use the unthresholded maps.
 - `nfact_stats statsmap` and `interp` z-score **each component separately** within the seed or tract space, then keep z > `-t` (default 2). `-t 0` turns this off.
 - `interp` probabilistic WM atlases are binarised at `--wm_prob_threshold` (default 25). FSL probabilistic atlases store percentages.
 - FSL atlas XML: in label atlases `index` is the voxel value; in probabilistic atlases `index` is the volume.
@@ -157,7 +158,7 @@ The report has three top-level keys:
 Each stage entry contains:
 
 - `nfact_decomp`: `algorithms.<ALGO>.dims` and `outputs.<variant>` (a list of file records), `group_averages`, and `logs.arguments`.
-- `nfact_dr`: per algorithm `subjects`, `dims`, `missing_grey`, `missing_white`, and an `example` header for each matter.
+- `nfact_dr`: per algorithm `subjects`, `dims`, `missing_grey`, `missing_white`, `normalised` and `thresholded` (whether those folders exist), and an `example` header for each matter.
 - `nfact_pp`: `complete` subjects, `incomplete` subjects (each with its missing files), and `seeds`.
 - `nfact_stats`: `component_loadings`, `definitions` and `statsmaps`.
 

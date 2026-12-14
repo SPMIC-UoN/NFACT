@@ -22,6 +22,64 @@ from NFACT.config.nfact_config_functions import create_subject_list
 import os
 
 
+def check_stop_arguments(arg: dict) -> dict:
+    """
+    Function to check the stop mask arguments
+    (--pial and --no_stop) and fill in defaults
+    for configs that do not have them.
+
+    Parameters
+    ----------
+    arg: dict
+        command line arguments
+
+    Returns
+    -------
+    arg: dict
+        command line arguments
+    """
+    error_and_exit(
+        not arg.get("stop"),
+        "--stop/-S has been replaced by --pial. The seeds are now the default "
+        "wtstop masks and --pial gives the pial surfaces as stop masks",
+    )
+    arg["pial"] = arg.get("pial") or False
+    arg["no_stop"] = arg.get("no_stop", False)
+    error_and_exit(
+        not (arg["no_stop"] and arg["pial"]),
+        "Unclear whether to use stop masks. Remove either --pial or --no_stop",
+    )
+    error_and_exit(
+        not (arg["pial"] and arg["file_tree"]),
+        "--pial cannot be used with --file_tree. Add a (pial) entry to the filetree instead",
+    )
+    return arg
+
+
+def stop_mask_description(arg: dict) -> str:
+    """
+    Function to describe which stop
+    masks will be used.
+
+    Parameters
+    ----------
+    arg: dict
+        processed command line arguments
+
+    Returns
+    -------
+    str: string object
+        description of the stop masks
+    """
+    if arg["no_stop"]:
+        return "none"
+    if arg["pial"]:
+        return "seeds as wtstop, pial surfaces as stop"
+    if arg["file_tree"]:
+        return "seeds as wtstop, pial surfaces as stop if the filetree has (pial)"
+    return "seeds as wtstop"
+
+
 @cli_entry("nfact_pp")
 def nfact_pp_main(arg: dict = None):
     """
@@ -61,14 +119,12 @@ def nfact_pp_main(arg: dict = None):
             "Unclear how to process inputs. Please provide either --absolute or --file_tree ",
         )
 
+    arg = check_stop_arguments(arg)
+
     if arg["downsample"]:
         if not arg["file_tree"]:
             error_and_exit(
                 False, "Downsampling currently only supported with a given filetree."
-            )
-        if type(arg["stop"]) is list:
-            print(
-                f"{col['red']}WARNING. Make Sure wtstop and stop files are in the same resolution. NFACT does not do this for you {col['reset']}"
             )
         # Check workbench is available
         try:
@@ -108,10 +164,7 @@ def nfact_pp_main(arg: dict = None):
         f"{col['darker_pink']}Inputs:{col['reset']} Seeds and ROIS treated as absolute paths"
     ) if arg["absolute"] else None
 
-    if arg["stop"] == []:
-        arg["stop"] = True
-    if type(arg["stop"]) is list:
-        arg["stop"] = arg["stop"][0]
+    print(f"{col['darker_pink']}Stop masks:{col['reset']} {stop_mask_description(arg)}")
 
     if arg["exclusion"]:
         check_provided_img(arg["exclusion"], "Cannot find exclusion mask")

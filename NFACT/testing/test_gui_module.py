@@ -355,7 +355,6 @@ class TestCommandBuilder:
             "nfact_decomp_dir": "/out/nfact_decomp",
             "normalise": True,
             "dscalar": True,
-            "threshold": "2",
             "n_cores": "4",
         }
         cmd = build_dr_command(state_dict)
@@ -363,7 +362,7 @@ class TestCommandBuilder:
         assert "-d" in cmd and "/out/nfact_decomp" in cmd
         assert "-N" in cmd
         assert "-D" in cmd
-        assert "-t" in cmd and "2" in cmd
+        assert "-t" not in cmd
         assert "-n" in cmd and "4" in cmd
 
     def test_build_stats_command(self) -> None:
@@ -449,6 +448,26 @@ class TestCommandBuilder:
             }
         )
         assert cmd_zip == ["nfact_config", "-z", "/out/nfact_pp"]
+
+        cmd_threshold = build_config_command(
+            {
+                "action": "threshold",
+                "threshold_dir": "/out",
+                "zscore": "2.5",
+                "threshold_dim": "75",
+                "threshold_algo": "",
+                "output_dir": "/ignored",
+            }
+        )
+        assert cmd_threshold == [
+            "nfact_config",
+            "-t",
+            "/out",
+            "--zscore",
+            "2.5",
+            "--dim",
+            "75",
+        ]
 
 
 class TestAnsiParser:
@@ -992,6 +1011,17 @@ class TestGuiTabs:
         tab.params["subject_dir"].set("/study")
         is_valid, _ = tab.validate()
         assert is_valid is True
+
+        tab.action_var.set("threshold")
+        tab._update_action_view()
+        assert tab.threshold_dir_field.winfo_manager() == "grid"
+        assert tab.outdir_field.winfo_manager() == ""
+        is_valid, _ = tab.validate()
+        assert is_valid is False
+        tab.params["threshold_dir"].set("/out/nfact_decomp")
+        is_valid, _ = tab.validate()
+        assert is_valid is True
+        assert tab.params["zscore"].get() == "2"
 
         # JSON validator
         tab.json_text.insert("1.0", '{"test_key": 123}')

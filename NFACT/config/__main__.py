@@ -1,4 +1,4 @@
-from NFACT.base.cli_output import cli_entry
+from NFACT.base.cli_output import cli_entry, register_outdir
 from NFACT.config.nfact_config_functions import (
     nfact_config_args,
     create_combined_algo_dict,
@@ -9,6 +9,7 @@ from NFACT.config.nfact_config_functions import (
     zip_nfact_pp_dir,
 )
 from NFACT.base.utils import error_and_exit
+import os
 
 
 @cli_entry("nfact_config", recursive=False)
@@ -33,6 +34,15 @@ def nfact_config_main() -> None:
 
     if args["zip"]:
         zip_nfact_pp_dir(args["zip"])
+        exit(0)
+
+    if args["threshold"]:
+        from NFACT.config.threshold_maps import threshold_nfact_maps
+
+        register_outdir(os.path.abspath(args["threshold"]), recursive=True)
+        threshold_nfact_maps(
+            args["threshold"], args["zscore"], args["dim"], args["algo"]
+        )
         exit(0)
 
     if args["decomp_only"]:

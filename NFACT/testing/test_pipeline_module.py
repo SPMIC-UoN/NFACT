@@ -176,6 +176,19 @@ def test_compulsory_args_for_config() -> None:
         compulsory_args_for_config(config_missing_seed)
     assert exit_seed_missing.value.code == 1
 
+    for empty_seed in ([], False, None):
+        file_tree_config = {
+            "global_input": {"seed": empty_seed},
+            "nfact_pp": {"file_tree": "hcp_cifti"},
+            "nfact_decomp": {"dim": 10},
+        }
+        assert compulsory_args_for_config(file_tree_config) is None
+        assert file_tree_config["global_input"]["seed"] == []
+        with pytest.raises(SystemExit):
+            compulsory_args_for_config(
+                {"global_input": {"seed": empty_seed}, "nfact_pp": {"file_tree": False}}
+            )
+
     config_with_required_placeholder = {
         "global_input": {"seed": ["left.surf.gii"]},
         "nfact_pp": {"file_tree": False},

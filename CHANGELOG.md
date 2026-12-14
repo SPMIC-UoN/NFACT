@@ -1,5 +1,30 @@
 # ChangeLog
 
+## 11/12/2026
+
+### Changes
+- nfact_pp uses the seeds as probtrackx2 --wtstop masks by default, so streamlines stop when they leave a seed they have come back to (for example the white surface). Surface seeds are passed as the .asc files nfact_pp makes from them. This makes connectivity matrices sparser; use --no_stop for the old behaviour
+- nfact_pp -S/--stop is replaced by -p/--pial: pial surfaces, one per surface seed, used as stop masks. nfact_pp downsamples them with the seeds and converts them to .asc with the seeds' ROIs, so they always match the seeds
+- nfact_pp --ptx_options short flag is now -ptx (was -p)
+- hcp and hcp_cifti filetrees: (pial) entry for the 32k pial surfaces, replacing the stop/wtstop entries in Results/Tractography
+- nfact_pp checks that stop and wtstop masks exist and that surface masks are .asc before running probtrackx2
+
+- nfact_decomp keeps the group average matrix sparse when at most 25% of it is non-zero, and NMF (CPU and GPU) decomposes it sparse. The GPU holds a sparse matrix in a fraction of the memory of a dense one. Sparse group matrices are saved as average_matrix2.npz
+- fdt_matrix2 files (.dot and .dot.lz4) are parsed in parallel worker processes (up to 16, within the cores the job may use), about 3x faster than before on a 2.2 GB HCP matrix, and built straight into CSR. Used by nfact_decomp and nfact_dr
+- NMF-sso now returns --dim components. Previously the clustering cut at an elbow and then merged clusters until none had a single member, so one component seen in only one run could merge distinct components (dim 75 on HCP data gave 46 components, saved as dim75, with R² 0.42 vs 0.52 for a single NMF). The dendrogram is now cut at exactly --dim clusters, as in ICASSO
+- NMF-sso runs are no longer z-thresholded before clustering (z > 2 on the GPU but z > 3 on the CPU), and the final NMF starts from the unthresholded centrotypes. The GPU solver cannot move a zero in its starting point, so the thresholded start (99% zeros) locked the final white matter maps to one run's thresholded support
+- NMF-sso components are ordered by stability (component 0 most stable); cluster_stats.csv has one row per output component, including the stability index and cumulative R² in output order
+- nfact pipeline: a config file with an empty seed list and a file_tree no longer crashes with IndexError
+- The GPU NMF solver no longer writes into the initialisation arrays it is given (on the CPU device it updated them in place)
+- nfact_decomp -t/--threshold and nfact_dr -t/--threshold are removed: both always save unthresholded maps. NMF maps are already sparse (on HCP data at dim 75, 97% of each white matter map is below 1% of its peak), and a z of 2 removed about 30% of each map's weight. Old config files with a threshold entry for nfact_decomp or nfact_dr still run; the entry is ignored
+
+### New Features
+- nfact_pp --pial and --no_stop
+- GUI: pial surfaces field and "No stop masks" toggle on the nfact_pp tab
+- nfact_config -t/--threshold saves z-thresholded copies of the nfact_decomp and/or nfact_dr maps in a thresholded folder (e.g. W_NMF_thr2_dim75.nii.gz), leaving the originals unchanged. It thresholds as the removed -t options did (each component at mean + z * std, white matter over the tract space, grey matter within each seed), with --zscore (default 2), --dim and --algo. Seeds and ROIs are read from the logs
+- GUI: "Threshold Maps (-t)" action on the nfact_config tab
+- `register_outdir(path, recursive=True)` lets a command list output files in sub-folders in its --json summary
+
 ## 10/12/2026
 
 ### Bug fixes

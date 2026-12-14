@@ -2,8 +2,15 @@
 How nfact_decomp does decomposition 
 ====================================
 
-NFACT uses an iterative NMF process, where several NMFs (usually 20) are ran to avoid local optimas and ensure robustness. This process is called SSO (taken by icasso). The ouput is then clustered and the results used to initiate a final NMF.
-NFACT provides information on this clusters so that uses can explore robustness of connectivity patterns.
+NFACT uses an iterative NMF process, where several NMFs (usually 20, ``--iterations``) are run from random starts to avoid local optima and ensure robustness. This process is called SSO (after ICASSO, `Himberg et al. 2004 <https://doi.org/10.1016/j.neuroimage.2004.03.027>`_).
+
+1. The white matter maps from all runs are compared by Pearson correlation (negative correlations count as 0).
+2. They are clustered by average linkage hierarchical clustering, cut where there are exactly ``--dim`` clusters. A component that only appears in one run gets a cluster of its own rather than forcing other clusters to merge.
+3. Each cluster's centrotype (the map most similar to the rest of its cluster) initialises a final NMF with ``--dim`` components.
+4. The final components are ordered by stability: component 0 is the most stable cluster.
+
+The stability index of a cluster is its mean within-cluster similarity minus its mean similarity to all other components. A stable component is found in every run (a cluster of ``--iterations`` maps) with a high stability index.
+NFACT provides information on these clusters so that users can explore the robustness of connectivity patterns.
 
 Output
 ======
@@ -19,8 +26,8 @@ The iterative process produces a number of output files so users can interrogate
 Outputs:
     - similarity_matrix.tiff: A heatmap of components similairty
     - dissimilarity_matrix.tff: A heatmap of components dis-similairty 
-    - cluster_stats.tiff: Plots of stability score of clusters and number of components in a cluster
-    - cluster_stats.csv: Stability score, number of components in a cluster and cluster number in csv format
+    - cluster_stats.tiff: Plots of the stability index and number of maps in each component's cluster
+    - cluster_stats.csv: One row per output component (``component`` 0 to dim-1, in output order): the cluster it came from, number of maps in the cluster, stability index, between-cluster score, cumulative R² of the final NMF up to that component and the R² it adds
     - cluster_network.tiff: Clusters projected to a 2D plane. 
       Pale red is centroid of component of cluster, blue is components, grey is edges between all cluster and black are edges in the top 95th centile. Red lines indicate which components belong wo which cluster.
 
@@ -35,10 +42,19 @@ By default if nfact_decomp can't save decomposition to imaging files then they w
 If nfact_decomp can't save files as ciftis (assuming the ``-cifti`` is given) then it will save files as corresponding gii/nii files depending on seed type.
 
 
+Group average matrix
+====================
+
+nfact_decomp averages the subjects' connectivity matrices (each scaled by 1e8/waytotal) into one group matrix. Averaging keeps every connection seen in any subject, so the group matrix gets denser with every subject added, even though most of the connections seen in only one subject are a few streamlines. On 4 HCP subjects the density rose from 3% for one subject to 8% for the average.
+
+The group matrix is kept sparse when at most 25% of it is non-zero, and is decomposed sparse by NMF on the CPU and the GPU. Above 25% a dense matrix uses less memory, so it is made dense as before. ICA always uses a dense matrix.
+
+The group matrix is saved in ``group_averages`` as ``average_matrix2.npz`` (sparse) or ``average_matrix2.npy`` (dense), and reused by later runs.
+
 Other decomposition options 
 ===========================
-By default nfact_decomp will threshold components to remove noise. nfact_decomp will consider noise values less than a zscore value (default is 3). 
-In some cases this might be too liberal and might need to be adjusted or turned  off by the ``-t``, ``--threshold``
+nfact_decomp saves unthresholded components. The ``-t``/``--threshold`` option has been removed: to save z-thresholded copies of the maps,
+use ``nfact_config -t`` (see :doc:`nfact_config_details`).
 
 White and Grey matter connectivity components can also be normalised with the zscore maps saved, which is useful for visualization. Normalised output coverts output into z-scores
 Winner takes all maps can be created with the brain represented by which components are the "winner" in that region. 
@@ -63,8 +79,8 @@ Usage
 .. code-block:: text
 
     nfact_decomp [-h] [-hh] [-O] [-l LIST_OF_SUBJECTS][-o OUTDIR] [-G] [--seeds SEEDS] 
-    [--roi ROI] [-f CONFIG] [-a ALGO] [-d DIM] [-i ITERATIONS] [-n N_CORES] 
-    [-X NO_SSO] [-C] [-D] [-W] [-z WTA_ZTHR] [-N] [-t THRESHOLD] [-c COMPONENTS]
+    [--roi ROI] [-m MATRIX] [-f CONFIG] [-a ALGO] [-d DIM] [-i ITERATIONS] [-n N_CORES] 
+    [-X NO_SSO] [-C] [-D] [-W] [-z WTA_ZTHR] [-N] [-c COMPONENTS]
     [-p PCA_TYPE] [-S]
 
 General Options:
@@ -90,7 +106,7 @@ Decomposition inputs:
     Absolute path to a text file containing the absolute path ROI(s) paths to restrict seeding to (e.g. medial wall masks). This is not needed if seeds are not surfaces. 
     If used nfact_pp then this is the roi_for_decomp.txt file in the nfact_pp directory.
   -m, --matrix 
-    Absolute path to a previously averaged group folder. NFACT will use this matrix, average_matrix2, coords_for_fdt_matrix2, tract_space_coords and lookup_tractspace.nii.gz files in the decomposition.
+    Absolute path to a previously averaged group folder. NFACT will use this matrix, average_matrix2 (.npz sparse or .npy dense), coords_for_fdt_matrix2, tract_space_coords and lookup_tractspace.nii.gz files in the decomposition.
   -f, --config_file 
     Absolute path to a configuration file. Congifuration file provides available hyperparameters for ICA and NMF. 
     Use nfact_config -D to create a config file. Please see sckit learn documentation for NMF and FASTICA for further details
@@ -99,8 +115,8 @@ Decomposition options:
   -a, --algo 
     Which decomposition algorithm. Options are: NMF (default), or ICA. This is case insensitive
   -d, --dim 
-    Number of dimensions to retain after running NMF/ICA. If using NMF-sso the dimensions of the final analysis
-    won't be this. Default is 200 as this provides the best coverage for whole brain seeds. May not work for all data
+    Number of dimensions to retain after running NMF/ICA. NMF-sso clusters the runs into this many components
+    (fewer only if the runs' components cannot be told apart, which is reported). Default is 200 as this provides the best coverage for whole brain seeds. May not work for all data
   -i, --iterations 
     Number of iterations of NMF for the NMF-sso. Default is 20
   -n, --n_cores 
@@ -123,8 +139,6 @@ Output options:
     Winner-takes-all threshold. Default is 0
   -N, --normalise 
     Convert component values into Z scores and saves map. This is useful for visualization
-  -t, --threshold 
-    Value at which to threshold Components at. Default is to not do thresholding.
   -CS, --cluster_save 
     When doing sso save each cluster as nifti/gifti/cifti as 4D files with each 4D point as a single NMF run
   -I, --initialisation_matrices 

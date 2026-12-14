@@ -1,13 +1,21 @@
 import numpy as np
 import os
 from NFACT.base.utils import Timer, error_and_exit, colours, nprint
-from NFACT.base.matrix_handling import load_fdt_matrix, load_single_matrix
+from NFACT.base.matrix_handling import load_single_matrix
 import warnings
 
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
 
-def process_fdt_matrix2(list_of_ptx_folds: list, group_mode: bool) -> np.ndarray:
+# Below this density the group matrix is kept sparse (CSR, float32 values
+# and int32 indices: 8 bytes per non-zero, 16 on the GPU which also holds
+# the transpose). Above it a dense float32 matrix (4 bytes per element)
+# uses less memory and is faster to multiply.
+SPARSE_DENSITY_LIMIT = 0.25
+AVERAGE_MATRIX_NAME = "average_matrix2"
+
+
+def process_fdt_matrix2(list_of_ptx_folds: list, group_mode: bool) -> object:
     """
     Function to get group average matrix
 
@@ -15,11 +23,14 @@ def process_fdt_matrix2(list_of_ptx_folds: list, group_mode: bool) -> np.ndarray
     ----------
     list_of_ptx_folds: list
         list of probtrackx folders
+    group_mode: bool
+        average across subjects (True)
+        or load a single subject (False)
 
     Returns
     -------
-    fdt_matrix2: np.array
-       np.ndarray of fdt2 matrix either averaged
+    fdt_matrix2: scipy.sparse.csr_matrix
+       float32 fdt2 matrix either averaged
        across subjects or single subjects
     """
     list_of_fdt = [
@@ -36,30 +47,151 @@ def process_fdt_matrix2(list_of_ptx_folds: list, group_mode: bool) -> np.ndarray
             error_and_exit(False, f"Unable to load fdt_matrix2 due to {e}")
     if not group_mode:
         try:
-            fdt_matrix2 = load_fdt_matrix(list_of_fdt[0])
+            fdt_matrix2 = load_single_matrix(list_of_fdt[0]).tocsr()
+            fdt_matrix2.eliminate_zeros()
+            fdt_matrix2 = fdt_matrix2.astype(np.float32)
         except Exception as e:
             error_and_exit(False, f"Unable to load fdt_matrix2 due to {e}")
     return fdt_matrix2
 
 
-def load_previous_matrix(path: str) -> np.ndarray:
+def matrix_density(matrix: object) -> float:
+    """
+    Function to get the fraction of non-zero
+    elements of a sparse or dense matrix.
+
+    Parameters
+    ----------
+    matrix: object
+        scipy sparse matrix or np.ndarray
+
+    Returns
+    -------
+    float: float
+        density
+    """
+    import scipy.sparse as sps
+
+    n_elements = matrix.shape[0] * matrix.shape[1]
+    if sps.issparse(matrix):
+        return matrix.nnz / n_elements
+    return np.count_nonzero(matrix) / n_elements
+
+
+def prepare_matrix(matrix: object) -> object:
+    """
+    Function to choose how to hold the matrix
+    for decomposition: sparse CSR float32 when
+    at most SPARSE_DENSITY_LIMIT dense, otherwise
+    a dense float32 array.
+
+    Parameters
+    ----------
+    matrix: object
+        scipy sparse matrix or np.ndarray
+
+    Returns
+    -------
+    matrix: object
+        scipy.sparse.csr_matrix or np.ndarray
+    """
+    import scipy.sparse as sps
+
+    col = colours()
+    density = matrix_density(matrix)
+    keep_sparse = density <= SPARSE_DENSITY_LIMIT
+    nprint(
+        f"{col['pink']}Matrix density:{col['reset']} {100 * density:.2f}% "
+        f"({'sparse' if keep_sparse else 'dense'})"
+    )
+    if keep_sparse:
+        return sps.csr_matrix(matrix, dtype=np.float32)
+    if sps.issparse(matrix):
+        return matrix.toarray().astype(np.float32)
+    return np.asarray(matrix, dtype=np.float32)
+
+
+def average_matrix_file(directory: str) -> str:
+    """
+    Function to get the saved group average
+    matrix in a directory: sparse .npz if
+    present, otherwise dense .npy.
+
+    Parameters
+    ----------
+    directory: str
+        directory holding the matrix
+
+    Returns
+    -------
+    str: string
+        path to the matrix file
+    """
+    sparse_file = os.path.join(directory, f"{AVERAGE_MATRIX_NAME}.npz")
+    if os.path.exists(sparse_file):
+        return sparse_file
+    return os.path.join(directory, f"{AVERAGE_MATRIX_NAME}.npy")
+
+
+def save_average_matrix(matrix: object, directory: str) -> None:
+    """
+    Function to save the group average matrix,
+    sparse as .npz or dense as .npy. Removes a
+    saved matrix in the other format so only
+    one is ever loaded.
+
+    Parameters
+    ----------
+    matrix: object
+        scipy sparse matrix or np.ndarray
+    directory: str
+        directory to save to
+
+    Returns
+    -------
+    None
+    """
+    import scipy.sparse as sps
+
+    try:
+        for extension in ("npz", "npy"):
+            old_file = os.path.join(directory, f"{AVERAGE_MATRIX_NAME}.{extension}")
+            if os.path.exists(old_file):
+                os.remove(old_file)
+        if sps.issparse(matrix):
+            sps.save_npz(
+                os.path.join(directory, f"{AVERAGE_MATRIX_NAME}.npz"),
+                matrix,
+                compressed=False,
+            )
+        else:
+            np.save(os.path.join(directory, f"{AVERAGE_MATRIX_NAME}.npy"), matrix)
+    except Exception as e:
+        error_and_exit(False, f"Unable to save matrix due to {e}")
+
+
+def load_previous_matrix(path: str) -> object:
     """
     Function to load previous matrix.
 
     Parameters
     ----------
     path: str
-       path to matrix
+       path to matrix (.npz sparse or .npy dense)
 
     Returns
     -------
-    array: np.array
-        fdt2 matrix.
+    matrix: object
+        fdt2 matrix, or None if it
+        cannot be read
     """
 
     try:
-        fdt = np.load(os.path.join(path))
-        return fdt
+        if path.endswith(".npz"):
+            import scipy.sparse as sps
+
+            return sps.load_npz(path).tocsr()
+        return np.load(os.path.join(path))
     except Exception:
         col = colours()
         nprint(
@@ -68,36 +200,33 @@ def load_previous_matrix(path: str) -> np.ndarray:
         return None
 
 
-def avg_fdt(list_of_matfiles: list) -> np.ndarray:
+def avg_fdt(list_of_matfiles: list) -> object:
     """
-    Function to create and create
-    an average group matrix.
+    Function to create an average group
+    matrix. Each subject's matrix is scaled
+    by 1e8/waytotal before averaging.
 
     Parameters
     ----------
     list_of_matfiles: list
         list of matricies
         for the group.
-    waytotal_path: str
-        waytotal path
 
     Returns
     -------
-    sparse_matrix: np.array
-        np.array of sparse matrix.
+    sparse_matrix: scipy.sparse.csr_matrix
+        float32 group average matrix.
     """
     from tqdm import tqdm
 
     sparse_matrix = None
     for matrix in tqdm(list_of_matfiles, colour="magenta", unit=" Per matrix"):
-        mat = load_single_matrix(matrix)
-        if sparse_matrix is None:
-            sparse_matrix = mat.copy()
-        else:
-            sparse_matrix += mat
+        mat = load_single_matrix(matrix).tocsr()
+        mat.eliminate_zeros()
+        sparse_matrix = mat if sparse_matrix is None else sparse_matrix + mat
         del mat
-    sparse_matrix /= len(list_of_matfiles)
-    return sparse_matrix.toarray().astype(np.float32)
+    sparse_matrix = (sparse_matrix / len(list_of_matfiles)).tocsr()
+    return sparse_matrix.astype(np.float32)
 
 
 def demean(matrix: np.array, axis: int = 0) -> np.ndarray:

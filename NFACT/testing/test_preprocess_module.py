@@ -194,6 +194,8 @@ def test_nfactpp_functions_files_and_decomp(
 
     stoppage_files_dir = tmp_path / "files"
     stoppage_files_dir.mkdir()
+    (subject_directory / "stop1.nii.gz").write_text("mask")
+    (subject_directory / "wtstop1.nii.gz").write_text("mask")
     stop_paths_payload = {
         "stopping_mask": ["stop1.nii.gz"],
         "wtstop_mask": ["wtstop1.nii.gz"],
@@ -285,6 +287,7 @@ def test_probtrackx_functions_argument_builder(
         "gpu": False,
         "exclusion": None,
         "stop": None,
+        "no_stop": True,
         "dont_save_fdt_img": False,
     }
     constructed_command = build_probtrackx2_arguments(

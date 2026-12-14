@@ -1,4 +1,4 @@
-from NFACT.decomp.decomposition.matrix_handling import avg_fdt
+from NFACT.decomp.decomposition.matrix_handling import avg_fdt, prepare_matrix
 from NFACT.decomp.decomposition.matrix_decomposition import (
     melodic_incremental_group_pca,
     ica_decomp,
@@ -44,11 +44,20 @@ def test_loading_works(individual_matrix):
 
 @pytest.fixture
 def test_matrix(fdt_files):
-    return avg_fdt(fdt_files)
+    return prepare_matrix(avg_fdt(fdt_files))
 
 
 def test_load_worked(test_matrix):
+    # The test matrices are about 47% dense, so they are decomposed dense
     assert isinstance(test_matrix, np.ndarray)
+
+
+def test_average_is_sparse(fdt_files):
+    import scipy.sparse as sps
+
+    average = avg_fdt(fdt_files)
+    assert sps.isspmatrix_csr(average)
+    assert average.dtype == np.float32
 
 
 @pytest.fixture

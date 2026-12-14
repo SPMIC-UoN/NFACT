@@ -218,11 +218,20 @@ def build_pp_command(state: dict) -> list:
     if state.get("min_mask"):
         command_list.append("-mm")
     if state.get("ptx_options"):
-        command_list.extend(["-p", str(state["ptx_options"]).strip()])
+        command_list.extend(["-ptx", str(state["ptx_options"]).strip()])
     if state.get("exclusion"):
         command_list.extend(["-e", str(state["exclusion"]).strip()])
-    if state.get("stop"):
-        command_list.extend(["-S", str(state["stop"]).strip()])
+    if state.get("pial"):
+        pial_list = (
+            state["pial"]
+            if isinstance(state["pial"], list)
+            else str(state["pial"]).split()
+        )
+        if pial_list:
+            command_list.append("-p")
+            command_list.extend([str(pial_item) for pial_item in pial_list])
+    if state.get("no_stop"):
+        command_list.append("--no_stop")
     if state.get("add_seeds"):
         command_list.extend(["-A", str(state["add_seeds"]).strip()])
     if state.get("first_ref"):
@@ -324,8 +333,6 @@ def build_decomp_command(state: dict) -> list:
         command_list.extend(["-z", str(state["wta_thr"]).strip()])
     if state.get("normalise"):
         command_list.append("-N")
-    if state.get("threshold"):
-        command_list.extend(["-t", str(state["threshold"]).strip()])
     if state.get("cluster_save"):
         command_list.append("-CS")
     if state.get("initialisation_matrices"):
@@ -421,8 +428,6 @@ def build_dr_command(state: dict) -> list:
         command_list.append("-N")
     if state.get("dscalar"):
         command_list.append("-D")
-    if state.get("threshold") and str(state["threshold"]) != "0":
-        command_list.extend(["-t", str(state["threshold"]).strip()])
     if state.get("n_cores"):
         command_list.extend(["-n", str(state["n_cores"]).strip()])
 
@@ -514,6 +519,16 @@ def build_config_command(state: dict) -> list:
         command_list.extend(["-s", str(state["subject_dir"]).strip()])
     elif action == "zip" and state.get("zip_dir"):
         command_list.extend(["-z", str(state["zip_dir"]).strip()])
+    elif action == "threshold" and state.get("threshold_dir"):
+        command_list.extend(["-t", str(state["threshold_dir"]).strip()])
+        for key, flag in (
+            ("zscore", "--zscore"),
+            ("threshold_dim", "--dim"),
+            ("threshold_algo", "--algo"),
+        ):
+            if str(state.get(key) or "").strip():
+                command_list.extend([flag, str(state[key]).strip()])
+        return command_list
 
     if state.get("output_dir"):
         command_list.extend(["-o", str(state["output_dir"]).strip()])

@@ -15,7 +15,6 @@ from NFACT.decomp.decomposition.sso.sso_plotting import (
     NMFgraph,
 )
 from NFACT.base.utils import nprint, colours
-from NFACT.base.matrix_handling import thresholding
 from NFACT.decomp.decomposition.nmf_runs import which_nmf
 import numpy as np
 from multiprocessing import shared_memory
@@ -59,7 +58,6 @@ class NMFsso:
         self.nmf_params["init"] = "random"
         self.col = colours()
         self.nmf_decomp = which_nmf(gpu)
-        self.threshold = 2 if gpu else 3
 
     def _results(self) -> dict:
         """
@@ -103,10 +101,35 @@ class NMFsso:
         nmf_params["random_state"] = None
         nmf_state = self.nmf_decomp(nmf_params, fdt_mat)
         shm.close()
-        nmf_state["white_components"] = thresholding(
-            nmf_state["white_components"], self.threshold
+        return (
+            nmf_state["grey_components"].astype(np.float32),
+            nmf_state["white_components"].astype(np.float32),
         )
-        return nmf_state["grey_components"], nmf_state["white_components"]
+
+    def _run_single_sparse(self, fdt_mat: object, nmf_params: dict) -> tuple:
+        """
+        Method to run NMF on a sparse matrix
+        passed to the worker directly (joblib
+        memory maps its arrays).
+
+        Parameters
+        ----------
+        fdt_mat: scipy.sparse.csr_matrix
+            matrix to decompose
+        nmf_params: dict
+            parmeters for nmf
+
+        Returns
+        -------
+        tuple: tuple object
+            grey and white components
+        """
+        nmf_params["random_state"] = None
+        nmf_state = self.nmf_decomp(nmf_params, fdt_mat)
+        return (
+            nmf_state["grey_components"].astype(np.float32),
+            nmf_state["white_components"].astype(np.float32),
+        )
 
     def _parallel_run(self) -> dict:
         """
@@ -123,6 +146,10 @@ class NMFsso:
             matter output from sso
         """
         from joblib import Parallel, delayed
+        import scipy.sparse as sps
+
+        if sps.issparse(self.fdt_mat):
+            return self._parallel_sparse_run(Parallel, delayed)
 
         self.shared_shape = self.fdt_mat.shape
         self.shared_dtype = self.fdt_mat.dtype
@@ -160,6 +187,46 @@ class NMFsso:
         self.shm.close()
         self.shm.unlink()
 
+        return nmf_sso_results
+
+    def _parallel_sparse_run(self, parallel: object, delayed: object) -> dict:
+        """
+        Method to run NMF-sso in parallel on a
+        sparse matrix. Shared memory needs a dense
+        array, so the sparse matrix goes to the
+        workers through joblib.
+
+        Parameters
+        ----------
+        parallel: object
+            joblib Parallel
+        delayed: object
+            joblib delayed
+
+        Returns
+        -------
+        dict: dictionary object
+            dict of grey and white
+            matter output from sso
+        """
+        for variable in (
+            "OMP_NUM_THREADS",
+            "MKL_NUM_THREADS",
+            "OPENBLAS_NUM_THREADS",
+            "NUMEXPR_NUM_THREADS",
+        ):
+            os.environ[variable] = "1"
+        self.n_jobs = min(self.n_jobs, self.num_int)
+        print(f"{self.col['light_pink']}")
+        results = parallel(n_jobs=self.n_jobs, verbose=10)(
+            delayed(self._run_single_sparse)(self.fdt_mat, self.nmf_params.copy())
+            for _ in range(self.num_int)
+        )
+        print(f"{self.col['reset']}\n")
+        nmf_sso_results = self._results()
+        for grey, white in results:
+            nmf_sso_results["grey"].append(grey)
+            nmf_sso_results["white"].append(white)
         return nmf_sso_results
 
     def _single_run(self) -> dict:
@@ -207,11 +274,12 @@ class NMFsso:
             )
             sys.stdout.flush()
 
-            nmf_sso_results["grey"].append(nmf_state["grey_components"])
-            nmf_state["white_components"] = thresholding(
-                nmf_state["white_components"].astype(np.float32), self.threshold
+            nmf_sso_results["grey"].append(
+                nmf_state["grey_components"].astype(np.float32)
             )
-            nmf_sso_results["white"].append(nmf_state["white_components"])
+            nmf_sso_results["white"].append(
+                nmf_state["white_components"].astype(np.float32)
+            )
 
         return nmf_sso_results
 
@@ -239,13 +307,14 @@ class NMFsso:
 
 def nmf_cluster_stats_csv(cluster_stats: dict, output_dir: str) -> None:
     """
-    Function to safe cluster stats into
-    a csv.
+    Function to save cluster stats into
+    a csv, one row per output component.
 
     Parameters
     ----------
     cluster_stats: dict
-        output of cluster_scores()
+        cluster statistics in output
+        component order
     output_dir: str
         output directory of nfact
 
@@ -257,8 +326,38 @@ def nmf_cluster_stats_csv(cluster_stats: dict, output_dir: str) -> None:
 
     cluster_df = pd.DataFrame(cluster_stats)
     cluster_df = cluster_df.replace(np.nan, 0)
-    cluster_df = cluster_df.rename(columns={"clusternumber": "Component"})
     cluster_df.to_csv(f"{output_dir}/cluster_stats.csv", index=False)
+
+
+def component_cluster_stats(scores: dict, variance: dict) -> dict:
+    """
+    Function to build the per component
+    cluster statistics. Components are
+    already ordered by stability, so row
+    i describes output component i.
+
+    Parameters
+    ----------
+    scores: dict
+        output of cluster_scores()
+    variance: dict
+        output of cumulative_variance()
+        for the final NMF
+
+    Returns
+    -------
+    dict: dictionary object
+        dict of per component statistics
+    """
+    return {
+        "component": np.arange(len(scores["clusternumber"])),
+        "cluster": scores["clusternumber"],
+        "number_in_cluster": scores["number_in_cluster"],
+        "stability_index": scores["internal_score"],
+        "between_score": scores["between_score"],
+        "cumulative_r2": variance["cumulative_r2"],
+        "r2_added": variance["per_comp"],
+    }
 
 
 def nmf_sso_output_wrapper(
@@ -267,10 +366,12 @@ def nmf_sso_output_wrapper(
     dis: np.ndarray,
     partitions: np.ndarray,
     centroids: np.ndarray,
+    scores: dict,
     variance: dict,
 ) -> None:
     """
-    Function wrapper around plotting different
+    Function wrapper around saving the
+    cluster stats and plotting different
     measures
 
     Parameters
@@ -285,30 +386,32 @@ def nmf_sso_output_wrapper(
         partition of cluster labels
     centroids: np.ndarray
         array of centroids
+    scores: dict
+        output of cluster_scores()
+    variance: dict
+        output of cumulative_variance()
 
     Returns
     -------
     None
     """
+    col = colours()
+    plotting_output = os.path.join(output_dir, "nfact_decomp", "sso_output")
+    stats = component_cluster_stats(scores, variance)
     try:
-        col = colours()
-        plotting_output = os.path.join(output_dir, "nfact_decomp", "sso_output")
+        nmf_cluster_stats_csv(stats, plotting_output)
+    except Exception as e:
+        nprint(f"Unable to save cluster stats due to: {e}")
+    try:
         nprint(f"{col['light_pink']}Obtaining Projections{col['reset']}\n")
         coords = projection(dis)
-        clust_score = cluster_scores(sim, partitions)
         NMFgraph(
             proj=coords,
             labels=partitions,
-            internal_average=clust_score["internal_avg"],
+            internal_average=scores["internal_avg"],
             centroid_indices=centroids,
             output_dir=os.path.join(plotting_output, "cluster_network.tiff"),
         ).plot()
-        del clust_score["internal_avg"]
-        clust_score["cumulative_r2"] = variance["cumulative_r2"][
-            clust_score["clusternumber"] - 1
-        ]
-        clust_score["per_comp"] = variance["per_comp"][clust_score["clusternumber"] - 1]
-        nmf_cluster_stats_csv(clust_score, plotting_output)
         plot_matrix(
             os.path.join(plotting_output, "similarity_matrix.tiff"),
             sim,
@@ -320,7 +423,11 @@ def nmf_sso_output_wrapper(
             "Dis-Similarity Matrix",
         )
         plot_cluster_stats(
-            clust_score,
+            {
+                "clusternumber": stats["component"],
+                "internal_score": stats["stability_index"],
+                "number_in_cluster": stats["number_in_cluster"],
+            },
             os.path.join(plotting_output, "cluster_stats.tiff"),
         )
 
@@ -353,7 +460,8 @@ def sso_run(fdt_matrix: np.ndarray, parameters: dict, args: dict, col: dict):
     ).run()
     w_components = np.vstack(results_of_comp["white"])
     g_components = np.hstack(results_of_comp["grey"])
-    sim = compute_similairty_matrix(w_components.astype(np.float32))
+    del results_of_comp
+    sim = compute_similairty_matrix(w_components)
     dis = sim2dis(sim)
     partitions = clustering_components(dis, args["dim"])
     if args["cluster_save"]:
@@ -373,11 +481,15 @@ def sso_run(fdt_matrix: np.ndarray, parameters: dict, args: dict, col: dict):
             cifti_save=args["cifti"],
         )
     centroids = idx2centrotype(sim, partitions)
+    scores = cluster_scores(sim, partitions)
+    # Most stable cluster first: output component i is
+    # the centrotype of cluster scores["clusternumber"][i]
+    ordered_centroids = centroids[scores["clusternumber"] - 1]
     parameters["random_state"] = None
     parameters["init"] = "custom"
-    parameters["n_components"] = centroids.shape[0]
-    w_mat = np.ascontiguousarray(g_components[:, centroids])
-    h_mat = np.ascontiguousarray(w_components[centroids, :])
+    parameters["n_components"] = len(ordered_centroids)
+    w_mat = np.ascontiguousarray(g_components[:, ordered_centroids])
+    h_mat = np.ascontiguousarray(w_components[ordered_centroids, :])
     if args["initialisation_matrices"]:
         print(f"{col['light_pink']}Saving Initialisation{col['reset']}")
         save_initialisation(w_mat, h_mat, args["outdir"])
@@ -388,5 +500,7 @@ def sso_run(fdt_matrix: np.ndarray, parameters: dict, args: dict, col: dict):
     variance = cumulative_variance(
         fdt_matrix, final_nmf["grey_components"], final_nmf["white_components"]
     )
-    nmf_sso_output_wrapper(args["outdir"], sim, dis, partitions, centroids, variance)
+    nmf_sso_output_wrapper(
+        args["outdir"], sim, dis, partitions, centroids, scores, variance
+    )
     return final_nmf

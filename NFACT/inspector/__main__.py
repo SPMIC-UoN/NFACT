@@ -263,7 +263,8 @@ def stage_lines(name: str, stage: dict, col: dict) -> list:
                 f"  {col['plum']}{algo}{col['reset']} "
                 f"{_plural(info['n_subjects'], 'subject')}, "
                 f"dims: {_short_list(info['dims'])}, "
-                f"normalised: {'yes' if info['normalised'] else 'no'}"
+                f"normalised: {'yes' if info['normalised'] else 'no'}, "
+                f"thresholded: {'yes' if info.get('thresholded') else 'no'}"
             )
             lines.append(f"    subjects: {_short_list(info['subjects'])}")
             for matter in ("grey", "white"):

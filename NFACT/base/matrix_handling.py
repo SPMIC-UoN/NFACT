@@ -90,7 +90,224 @@ def normalise_matrix(waytotal: str, matrix: object) -> np.ndarray:
     return matrix.multiply(1e8 / waytotal)
 
 
-def read_in_matrix(matfile: str):
+# Files smaller than this are parsed in the main process,
+# where starting worker processes would cost more than it saves.
+PARALLEL_READ_MIN_BYTES = 256 * 1024**2
+MAX_READ_WORKERS = 16
+
+
+def available_cores() -> int:
+    """
+    Function to get the number of cores this
+    process may use (respects cluster/cgroup
+    CPU sets where the platform reports them).
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    int: int
+        number of usable cores
+    """
+    try:
+        return len(os.sched_getaffinity(0))
+    except AttributeError:
+        return os.cpu_count() or 1
+
+
+def scratch_directory() -> str | None:
+    """
+    Function to pick where temporary
+    matrix chunks are written. Uses
+    /dev/shm (memory) when it exists,
+    otherwise the system temporary
+    directory.
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    str | None: str or None
+        directory, or None for the
+        system default
+    """
+    return "/dev/shm" if os.path.isdir("/dev/shm") else None
+
+
+def chunk_offsets(text_file: str, n_chunks: int) -> list:
+    """
+    Function to split a text file into
+    byte ranges that start and end on
+    line boundaries.
+
+    Parameters
+    ----------
+    text_file: str
+        path to text file
+    n_chunks: int
+        number of chunks
+
+    Returns
+    -------
+    list: list
+        list of (start, end) byte offsets
+    """
+    size = os.path.getsize(text_file)
+    bounds = [0]
+    with open(text_file, "rb") as handle:
+        for chunk_index in range(1, n_chunks):
+            handle.seek(max(size * chunk_index // n_chunks, bounds[-1]))
+            handle.readline()
+            bounds.append(min(handle.tell(), size))
+    bounds.append(size)
+    return [(start, end) for start, end in zip(bounds[:-1], bounds[1:]) if end > start]
+
+
+def parse_matrix_chunk(text_file: str, start: int, end: int, out_file: str) -> str:
+    """
+    Function to parse one byte range of
+    an fdt_matrix2.dot file and save it
+    as compact row, column and value
+    arrays. Run in a worker process.
+
+    Parameters
+    ----------
+    text_file: str
+        path to the text matrix
+    start: int
+        first byte of the chunk
+    end: int
+        byte after the chunk
+    out_file: str
+        .npy file to save to
+
+    Returns
+    -------
+    out_file: str
+        the .npy file saved
+    """
+    import io
+
+    with open(text_file, "rb") as handle:
+        handle.seek(start)
+        block = handle.read(end - start)
+    parsed = np.loadtxt(io.BytesIO(block), ndmin=2)
+    triplets = np.empty(
+        len(parsed),
+        dtype=[("row", np.int32), ("column", np.int32), ("value", np.float64)],
+    )
+    triplets["row"] = parsed[:, 0]
+    triplets["column"] = parsed[:, 1]
+    triplets["value"] = parsed[:, 2]
+    np.save(out_file, triplets)
+    return out_file
+
+
+def parse_text_matrix(text_file: str, n_workers: int) -> tuple:
+    """
+    Function to parse a text fdt_matrix2.dot
+    file in parallel worker processes.
+
+    Parameters
+    ----------
+    text_file: str
+        path to the text matrix
+    n_workers: int
+        number of worker processes
+
+    Returns
+    -------
+    tuple: tuple
+        rows, columns (int32, one-based
+        as in the file) and values (float64)
+    """
+    import multiprocessing
+    import tempfile
+    from concurrent.futures import ProcessPoolExecutor
+
+    chunks = chunk_offsets(text_file, n_workers)
+    with tempfile.TemporaryDirectory(
+        prefix="nfact_matrix_", dir=scratch_directory()
+    ) as chunk_directory:
+        with ProcessPoolExecutor(
+            max_workers=len(chunks),
+            mp_context=multiprocessing.get_context("spawn"),
+        ) as pool:
+            chunk_files = list(
+                pool.map(
+                    parse_matrix_chunk,
+                    [text_file] * len(chunks),
+                    [start for start, _ in chunks],
+                    [end for _, end in chunks],
+                    [
+                        os.path.join(chunk_directory, f"chunk_{index}.npy")
+                        for index in range(len(chunks))
+                    ],
+                )
+            )
+        parts = [np.load(chunk_file) for chunk_file in chunk_files]
+    return (
+        np.concatenate([part["row"] for part in parts]),
+        np.concatenate([part["column"] for part in parts]),
+        np.concatenate([part["value"] for part in parts]),
+    )
+
+
+def read_matrix_triplets(matfile: str, n_workers: int = None) -> tuple:
+    """
+    Function to read an fdt matrix, .dot or
+    .dot.lz4, as row, column and value arrays.
+    Large files are parsed in parallel worker
+    processes.
+
+    Parameters
+    ----------
+    matfile: str
+        path to file
+    n_workers: int
+        number of worker processes. Default
+        is the usable cores, up to 16.
+        1 parses in this process.
+
+    Returns
+    -------
+    tuple: tuple
+        rows, columns (int32, one-based
+        as in the file) and values (float64).
+        The last entry holds the matrix shape.
+    """
+    import shutil
+    import tempfile
+
+    if n_workers is None:
+        n_workers = min(MAX_READ_WORKERS, available_cores())
+
+    if matfile.endswith(".lz4"):
+        with tempfile.TemporaryDirectory(
+            prefix="nfact_matrix_", dir=scratch_directory()
+        ) as decompress_directory:
+            text_file = os.path.join(decompress_directory, "fdt_matrix2.dot")
+            with lz4.frame.open(matfile, "rb") as compressed:
+                with open(text_file, "wb") as decompressed:
+                    shutil.copyfileobj(compressed, decompressed, 64 * 1024**2)
+            return read_matrix_triplets(text_file, n_workers)
+
+    if n_workers > 1 and os.path.getsize(matfile) >= PARALLEL_READ_MIN_BYTES:
+        return parse_text_matrix(matfile, n_workers)
+
+    parsed = np.loadtxt(matfile, ndmin=2)
+    return (
+        parsed[:, 0].astype(np.int32),
+        parsed[:, 1].astype(np.int32),
+        parsed[:, 2],
+    )
+
+
+def read_in_matrix(matfile: str) -> np.ndarray:
     """
     Function to load a single fdt matrix
     either from .dot or from a lz4.
@@ -103,20 +320,17 @@ def read_in_matrix(matfile: str):
     Returns
     -------
     mat: np.ndarray
-        np.ndarray
+        n x 3 array of row, column, value
     """
-    if matfile.endswith(".lz4"):
-        with lz4.frame.open(matfile, "rb") as fil:
-            mat = np.loadtxt(fil)
-    else:
-        mat = np.loadtxt(matfile)
-    return mat
+    rows, columns, values = read_matrix_triplets(matfile)
+    return np.column_stack([rows, columns, values]).astype(np.float64)
 
 
 def load_single_matrix(matfile: str) -> object:
     """
     Function to load a single fdt matrix
-    as a ptx sparse matrix format.
+    as a sparse matrix, normalised by
+    waytotal (scaled by 1e8/waytotal).
 
     Parameters
     ----------
@@ -125,21 +339,17 @@ def load_single_matrix(matfile: str) -> object:
 
     Returns
     -------
-    sparse_matrix: csc_matrix
-       sparse matrix in csc_matrix
+    sparse_matrix: csr_matrix
+       sparse matrix in csr_matrix
     """
     import scipy.sparse as sps
 
-    mat = read_in_matrix(matfile)
-    data = mat[:-1, -1]
-    rows = np.array(mat[:-1, 0] - 1, dtype=int)
-    cols = np.array(mat[:-1, 1] - 1, dtype=int)
-    nrows = int(mat[-1, 0])
-    ncols = int(mat[-1, 1])
-    sparse_mat = sps.csc_matrix((data, (rows, cols)), shape=(nrows, ncols))
-    return normalise_matrix(
-        os.path.join(os.path.dirname(matfile), "waytotal"), sparse_mat
-    )
+    rows, columns, values = read_matrix_triplets(matfile)
+    shape = (int(rows[-1]), int(columns[-1]))
+    waytotal = float(np.loadtxt(os.path.join(os.path.dirname(matfile), "waytotal")))
+    values = values[:-1]
+    values *= 1e8 / waytotal
+    return sps.csr_matrix((values, (rows[:-1] - 1, columns[:-1] - 1)), shape=shape)
 
 
 def load_fdt_matrix(matfile: str) -> np.ndarray:
@@ -302,15 +512,15 @@ def threshold_columns(data: np.ndarray, zscore: float) -> np.ndarray:
 
 
 def thresholding_components(
-    threshold_val: int, path_to_coords: str, seeds: list, components: dict
+    threshold_val: float, path_to_coords: str, seeds: list, components: dict
 ) -> dict:
     """
     Function wrapper around thresholding components.
 
     Parameters
     ----------
-    threshold_val: int
-        threshold value
+    threshold_val: float
+        z score threshold value. 0 means no thresholding
     path_to_coords: str
         path to coords file
     seeds: list

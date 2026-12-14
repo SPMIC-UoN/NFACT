@@ -37,7 +37,7 @@ from typing import Callable
 _ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 _MAX_LISTED_FILES = 1000
 _OUTDIR_FLAGS = ("-o", "--outdir", "--output_dir")
-_STATE = {"active": False, "error": None, "outdir": None}
+_STATE = {"active": False, "error": None, "outdir": None, "recursive": None}
 
 
 def strip_ansi(text: str) -> str:
@@ -112,7 +112,7 @@ def record_error(message: str) -> None:
     _STATE["error"] = strip_ansi(message).strip()
 
 
-def register_outdir(path: str) -> None:
+def register_outdir(path: str, recursive: bool = None) -> None:
     """
     Tell the JSON summary where the command writes
     its output. The first directory registered wins,
@@ -122,6 +122,10 @@ def register_outdir(path: str) -> None:
     ----------
     path: str
         output directory
+    recursive: bool
+        list output files in sub-directories, overriding
+        the command's cli_entry setting. Default is None
+        (keep the cli_entry setting)
 
     Returns
     -------
@@ -129,6 +133,8 @@ def register_outdir(path: str) -> None:
     """
     if _STATE["active"] and _STATE["outdir"] is None:
         _STATE["outdir"] = path
+        if recursive is not None:
+            _STATE["recursive"] = recursive
 
 
 def pop_flag(argv: list, *flags: str) -> bool:
@@ -464,7 +470,7 @@ def _run_with_summary(
     started = time.time()
     exit_code = 0
     error = None
-    _STATE.update(active=True, error=None, outdir=None)
+    _STATE.update(active=True, error=None, outdir=None, recursive=None)
     original, original_err, saved_fd = _divert_stdout()
     recorder = sys.stderr
     try:
@@ -488,6 +494,8 @@ def _run_with_summary(
             or f"{command} exited with code {exit_code}"
         )
     outdir = _STATE["outdir"] or flag_value(argv, outdir_flags)
+    if _STATE.get("recursive") is not None:
+        recursive = _STATE["recursive"]
     summary = run_summary(command, argv, exit_code, error, outdir, started, recursive)
     sys.stdout.write(json.dumps(summary, indent=2) + "\n")
     sys.stdout.flush()

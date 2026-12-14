@@ -274,7 +274,6 @@ def test_build_cluster_command_and_paths() -> None:
         seeds=["seed1.nii.gz"],
         sub_id="sub-01",
         roi=["roi1.nii.gz"],
-        threshold_val="3",
         parallel="4",
         normalise=True,
         dscalar=False,
@@ -285,6 +284,7 @@ def test_build_cluster_command_and_paths() -> None:
     assert "NMF" in cluster_cmd
     assert "--id" in cluster_cmd
     assert "sub-01" in cluster_cmd
+    assert "--threshold" not in cluster_cmd
 
 
 def test_dual_regression_pipeline_end_to_end(
@@ -371,7 +371,6 @@ def test_dual_regression_pipeline_end_to_end(
         components=known_components,
         parallel=1,
         normalise=True,
-        threshold=0,
     )
     assert (
         output_dir / "nfact_dr" / "NMF" / f"W_sub-01_dim{number_components}.nii.gz"
@@ -399,7 +398,6 @@ def test_dual_regression_pipeline_end_to_end(
         components=known_components,
         parallel=1,
         normalise=False,
-        threshold=0,
     )
     assert (
         output_dir / "nfact_dr" / "ICA" / f"W_sub-01_dim{number_components}.nii.gz"

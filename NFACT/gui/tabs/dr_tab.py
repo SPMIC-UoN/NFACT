@@ -298,7 +298,7 @@ class DRTab(BaseModuleTab):
         card = Card(
             self.scrollable_frame,
             title="Dual Regression Parameters",
-            subtitle="Algorithm type, normalisation, CIFTI dscalar format, and threshold",
+            subtitle="Algorithm type, normalisation and CIFTI dscalar format",
             initially_expanded=True,
             theme_manager=self.theme_manager,
         )
@@ -350,25 +350,9 @@ class DRTab(BaseModuleTab):
         )
         toggle_dscalar.pack(side="left", padx=(0, 16))
 
-        thr_var = self.create_string_var("threshold", "0")
-        thr_container = ttk.Frame(row_params, style="Surface.TFrame")
-        thr_container.pack(side="left")
-
-        thr_label = FieldLabel(
-            thr_container,
-            text="Threshold",
-            flag="-t",
-            tooltip_text="Z-score threshold value.",
-        )
-        thr_label.pack(side="left", padx=(0, 6))
-        thr_entry = ttk.Entry(
-            thr_container, textvariable=thr_var, width=6, style="TEntry"
-        )
-        thr_entry.pack(side="left")
-
         dim_var = self.create_string_var("dim", "")
         dim_container = ttk.Frame(row_params, style="Surface.TFrame")
-        dim_container.pack(side="left", padx=(16, 0))
+        dim_container.pack(side="left")
 
         dim_label = FieldLabel(
             dim_container,

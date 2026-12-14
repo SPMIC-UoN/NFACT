@@ -21,6 +21,7 @@ from NFACT.preprocess.img_processing import (
     downsample_volume,
     seeds_to_ascii,
     downsampling,
+    downsample_pial,
 )
 from NFACT.base.utils import colours, error_and_exit
 from NFACT.base.setup import check_seeds_surfaces
@@ -159,6 +160,69 @@ def process_surface(nfactpp_diretory: str, seed: list, roi: list) -> str:
     return "\n".join(surf_mode_seeds)
 
 
+def process_pial(
+    nfactpp_diretory: str, seed: list, roi: list, pial: list, arg: dict, sub: str
+) -> list:
+    """
+    Function to process pial surfaces into
+    stop masks. Each pial is paired with a
+    surface seed (in order), downsampled to
+    the seed's mesh if the seeds are, and
+    converted to .asc with the seed's ROI.
+
+    Parameters
+    ----------
+    nfactpp_diretory: str
+        nfact_pp subject path
+    seed: list
+        list of seeds in the nfact_pp files folder
+    roi: list
+        list of rois in the nfact_pp files folder
+    pial: list
+        list of pial surfaces
+    arg: dict
+        dictionary of command line arguments
+    sub: str
+        path to the subject folder
+
+    Returns
+    -------
+    list: list object
+        list of pial .asc surfaces
+    """
+    col = colours()
+    files_directory = os.path.join(nfactpp_diretory, "files")
+    surface_index = [index for index, path in enumerate(seed) if ".nii" not in path]
+    error_and_exit(
+        len(pial) == len(surface_index),
+        f"Number of pial surfaces ({len(pial)}) must match the number of "
+        f"surface seeds ({len(surface_index)})",
+    )
+    seed_names = rename_seed(seed)
+    pial_surfaces = []
+    for pial_surface, index in zip(pial, surface_index):
+        print(
+            f"{col['pink']}Working on pial surface:{col['reset']} {os.path.basename(pial_surface)}"
+        )
+        if arg["downsample"]:
+            downsample_pial(
+                pial_surface, seed[index], files_directory, arg["file_tree"], sub
+            )
+        else:
+            shutil.copyfile(
+                pial_surface,
+                os.path.join(files_directory, os.path.basename(pial_surface)),
+            )
+        pial_output = os.path.join(files_directory, f"{seed_names[index]}_pial")
+        seeds_to_ascii(
+            os.path.join(files_directory, os.path.basename(pial_surface)),
+            roi[index],
+            pial_output,
+        )
+        pial_surfaces.append(f"{pial_output}.asc")
+    return pial_surfaces
+
+
 def target_generation(arg: dict, nfactpp_diretory: str, col: dict) -> None:
     """
     Function to generate target2 image
@@ -252,9 +316,13 @@ def process_subject(sub: str, arg: dict, col: dict) -> list:
     seed = change_file_path_to_nfactpp(nfactpp_diretory, seed)
     create_files_for_decomp(nfactpp_diretory, seed, roi)
 
+    pial_surfaces = []
     if arg["surface"]:
         roi = change_file_path_to_nfactpp(nfactpp_diretory, roi)
         seed_text = process_surface(nfactpp_diretory, seed, roi)
+        if arg.get("pial") and not arg.get("no_stop"):
+            pial = get_file(arg["pial"], sub, arg["absolute"])
+            pial_surfaces = process_pial(nfactpp_diretory, seed, roi, pial, arg, sub)
 
     error_and_exit(write_options_to_file(nfactpp_diretory, seed_text, "seeds"))
 
@@ -262,6 +330,7 @@ def process_subject(sub: str, arg: dict, col: dict) -> list:
         arg,
         sub,
         ptx_options=arg["ptx_options"],
+        pial_surfaces=pial_surfaces,
     )
 
 
@@ -322,8 +391,18 @@ def pre_processing(arg: dict, handler: object) -> None:
     if arg["surface"]:
         print(f"{col['darker_pink']}Mode:{col['reset']} Surface")
         check_roi_seed_len(arg["seed"], arg["roi"])
+        if arg.get("pial"):
+            n_surface_seeds = len([path for path in arg["seed"] if ".nii" not in path])
+            error_and_exit(
+                len(arg["pial"]) == n_surface_seeds,
+                f"Number of pial surfaces ({len(arg['pial'])}) must match the "
+                f"number of surface seeds ({n_surface_seeds})",
+            )
     else:
         print(f"{col['darker_pink']}Mode:{col['reset']} Volume")
+        error_and_exit(
+            not arg.get("pial"), "--pial needs surface seeds. No surface seeds given"
+        )
 
     if not arg["target2"]:
         target_generation(arg, os.path.join(arg["outdir"], "nfact_pp"), col)

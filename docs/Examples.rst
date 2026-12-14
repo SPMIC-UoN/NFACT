@@ -51,7 +51,8 @@ Config File
           "mm_res": "3",
           "ptx_options": false,
           "exclusion": false,
-          "stop": false,
+          "pial": false,
+          "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,
           "n_cores": 5
@@ -69,7 +70,6 @@ Config File
           "wta": false,
           "wta_zthr": "0.0",
           "normalise": false,
-          "threshold": "3",
           "components": "1000",
           "pca_type": "pca",
           "sign_flip": true
@@ -77,7 +77,6 @@ Config File
       "nfact_dr": {
           "normalise": false,
           "cifti": false,
-          "threshold": "3",
           "n_cores": 10
       },
       "nfact_qc": {
@@ -130,7 +129,8 @@ Config file
           "mm_res": "3",
           "ptx_options": false,
           "exclusion": false,
-          "stop": false,
+          "pial": false,
+          "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,
           "n_cores": false
@@ -148,7 +148,6 @@ Config file
           "wta": false,
           "wta_zthr": "0.0",
           "normalise": true,
-          "threshold": "3",
           "components": "1000",
           "pca_type": "pca",
           "sign_flip": true
@@ -156,7 +155,6 @@ Config file
       "nfact_dr": {
           "normalise": true,
           "cifti": true,
-          "threshold": "3",
           "n_cores": 10
       },
       "nfact_qc": {
@@ -215,7 +213,8 @@ Config file
           "mm_res": "1",
           "ptx_options": "/path_to/ptxopts.txt",
           "exclusion": false,
-          "stop": false,
+          "pial": false,
+          "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,
           "n_cores": false
@@ -233,7 +232,6 @@ Config file
           "wta": false,
           "wta_zthr": "0.0",
           "normalise": true,
-          "threshold": "0",
           "components": "1000",
           "pca_type": "pca",
           "sign_flip": true
@@ -241,7 +239,6 @@ Config file
       "nfact_dr": {
           "normalise": false,
           "cifti": false,
-          "threshold": "0",
           "n_cores": false
       },
       "nfact_qc": {
@@ -297,7 +294,8 @@ Config file
           "mm_res": "1",
           "ptx_options": "/path_to/ptxopts.txt",
           "exclusion": false,
-          "stop": false,
+          "pial": false,
+          "no_stop": false,
           "absolute": false,
           "dont_save_fdt_img": false,
           "n_cores": false
@@ -315,7 +313,6 @@ Config file
           "wta": false,
           "wta_zthr": "0.0",
           "normalise": true,
-          "threshold": "0",
           "components": "1000",
           "pca_type": "pca",
           "sign_flip": true
@@ -323,7 +320,6 @@ Config file
       "nfact_dr": {
           "normalise": false,
           "cifti": false,
-          "threshold": "0",
           "n_cores": false
       },
       "nfact_qc": {

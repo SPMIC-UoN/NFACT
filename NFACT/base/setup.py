@@ -152,10 +152,15 @@ def previous_matrix(basename: str) -> list:
         lookup_tractspace_fdt_matrix2.nii.gz,
         tract_space_coords_for_fdt_matrix2
     """
+    matrix_name = (
+        "average_matrix2.npz"
+        if os.path.exists(os.path.join(basename, "average_matrix2.npz"))
+        else "average_matrix2.npy"
+    )
     file_list = [
         os.path.join(basename, file)
         for file in [
-            "average_matrix2.npy",
+            matrix_name,
             "coords_for_fdt_matrix2",
             "lookup_tractspace_fdt_matrix2.nii.gz",
             "tract_space_coords_for_fdt_matrix2",
@@ -189,7 +194,10 @@ def get_subjects(args: dict, key_name: str = "ptxdir") -> dict:
         does_list_of_subjects_exist(args["list_of_subjects"]),
         "List of subjects doesn't exist",
     )
-    if "average_matrix2.npy" in args["list_of_subjects"]:
+    if os.path.basename(args["list_of_subjects"]) in (
+        "average_matrix2.npy",
+        "average_matrix2.npz",
+    ):
         args[key_name] = previous_matrix(os.path.dirname(args["list_of_subjects"]))
     else:
         args[key_name] = return_list_of_subjects_from_file(args["list_of_subjects"])

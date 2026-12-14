@@ -119,6 +119,7 @@ class ConfigTab(BaseModuleTab):
             ("Decomp Config (-D)", "decomp"),
             ("Subject List (-s)", "subject_list"),
             ("Compress LZ4 (-z)", "zip"),
+            ("Threshold Maps (-t)", "threshold"),
         ]
         for label_text, action_value in actions:
             radio_btn = ttk.Radiobutton(
@@ -159,15 +160,23 @@ class ConfigTab(BaseModuleTab):
                 Adjusts field visibility in action params card.
         """
         selected_action = self.action_var.get()
-        if selected_action == "subject_list":
-            self.subject_dir_field.grid()
-            self.zip_dir_field.grid_remove()
-        elif selected_action == "zip":
-            self.subject_dir_field.grid_remove()
-            self.zip_dir_field.grid()
-        else:
-            self.subject_dir_field.grid_remove()
-            self.zip_dir_field.grid_remove()
+        fields = {
+            "subject_list": [self.subject_dir_field],
+            "zip": [self.zip_dir_field],
+            "threshold": [self.threshold_dir_field, self.threshold_options_row],
+        }
+        shown = fields.get(selected_action, [])
+        for widget in [widget for group in fields.values() for widget in group]:
+            if widget in shown:
+                widget.grid()
+            else:
+                widget.grid_remove()
+        # Thresholding writes next to the maps, so -o and -f do not apply
+        for widget in (self.outdir_field, self.fname_row):
+            if selected_action == "threshold":
+                widget.grid_remove()
+            else:
+                widget.grid()
 
     def _build_action_params_card(self) -> None:
         """Build parameter card for selected nfact_config action.
@@ -217,6 +226,49 @@ class ConfigTab(BaseModuleTab):
         )
         self.zip_dir_field.grid(row=1, column=0, sticky="ew", pady=(0, 6))
 
+        # Folder to threshold for -t
+        threshold_dir_var = self.create_string_var("threshold_dir", "")
+        self.threshold_dir_field = DirectorySelectorField(
+            card.content_frame,
+            label_text="nfact_decomp, nfact_dr or NFACT output folder to threshold",
+            flag="-t",
+            variable=threshold_dir_var,
+            title="Select Folder to Threshold",
+            tooltip_text=(
+                "Saves z-thresholded copies of the component maps in a "
+                "thresholded folder. The original maps are not changed."
+            ),
+            required=True,
+        )
+        self.threshold_dir_field.grid(row=2, column=0, sticky="ew", pady=(0, 6))
+
+        self.threshold_options_row = ttk.Frame(
+            card.content_frame, style="Surface.TFrame"
+        )
+        self.threshold_options_row.grid(row=3, column=0, sticky="ew", pady=(2, 6))
+        for column, (key, default, label_text, flag, tooltip_text) in enumerate(
+            (
+                ("zscore", "2", "Z score", "--zscore", "Z score to threshold at."),
+                ("threshold_dim", "", "Dimension", "--dim", "Only this dimension."),
+                ("threshold_algo", "", "Algorithm", "--algo", "Only NMF or ICA."),
+            )
+        ):
+            option_var = self.create_string_var(key, default)
+            option_label = FieldLabel(
+                self.threshold_options_row,
+                text=label_text,
+                flag=flag,
+                tooltip_text=tooltip_text,
+            )
+            option_label.grid(row=0, column=column * 2, sticky="w", padx=(0, 6))
+            option_entry = ttk.Entry(
+                self.threshold_options_row,
+                textvariable=option_var,
+                width=6,
+                style="TEntry",
+            )
+            option_entry.grid(row=0, column=column * 2 + 1, sticky="w", padx=(0, 16))
+
         # Output directory
         outdir_var = self.create_string_var("output_dir", "")
         self.outdir_field = DirectorySelectorField(
@@ -228,12 +280,13 @@ class ConfigTab(BaseModuleTab):
             tooltip_text="Destination folder for generated file or configuration.",
             required=False,
         )
-        self.outdir_field.grid(row=2, column=0, sticky="ew", pady=(0, 6))
+        self.outdir_field.grid(row=4, column=0, sticky="ew", pady=(0, 6))
 
         # Output file name
         fname_row = ttk.Frame(card.content_frame, style="Surface.TFrame")
-        fname_row.grid(row=3, column=0, sticky="ew", pady=(2, 4))
+        fname_row.grid(row=5, column=0, sticky="ew", pady=(2, 4))
         fname_row.columnconfigure(1, weight=1)
+        self.fname_row = fname_row
 
         fname_var = self.create_string_var("file_name", "")
         fname_label = FieldLabel(
@@ -495,6 +548,7 @@ class ConfigTab(BaseModuleTab):
 
         self.subject_dir_field.set_invalid(False)
         self.zip_dir_field.set_invalid(False)
+        self.threshold_dir_field.set_invalid(False)
 
         if action_name == "subject_list":
             subject_dir_val = self.params["subject_dir"].get().strip()  # type: ignore[union-attr]
@@ -510,6 +564,12 @@ class ConfigTab(BaseModuleTab):
                 error_msg = "Directory to compress (-z) is required."
                 error_list.append(error_msg)
                 self.zip_dir_field.set_invalid(True, error_msg)
+        elif action_name == "threshold":
+            threshold_dir_val = self.params["threshold_dir"].get().strip()  # type: ignore[union-attr]
+            if not threshold_dir_val:
+                error_msg = "Folder to threshold (-t) is required."
+                error_list.append(error_msg)
+                self.threshold_dir_field.set_invalid(True, error_msg)
 
         is_valid = len(error_list) == 0
         return (is_valid, error_list)

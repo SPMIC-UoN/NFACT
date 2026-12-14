@@ -153,9 +153,11 @@ def compulsory_args_for_config(args: dict) -> None:
     None
     """
 
-    if ("Required" in args["global_input"]["seed"][0]) and (
-        not args["nfact_pp"]["file_tree"]
-    ):
+    seeds = args["global_input"].get("seed") or []
+    if isinstance(seeds, str):
+        seeds = [seeds]
+    seeds_missing = not seeds or any("Required" in str(seed) for seed in seeds)
+    if seeds_missing and not args["nfact_pp"]["file_tree"]:
         error_and_exit(False, "config file either needs seeds or file_tree argument")
     if args["nfact_pp"]["file_tree"]:
         args["global_input"]["seed"] = []
