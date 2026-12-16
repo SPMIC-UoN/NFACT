@@ -13,9 +13,15 @@ warnings.filterwarnings("ignore", category=RuntimeWarning)
 # uses less memory and is faster to multiply.
 SPARSE_DENSITY_LIMIT = 0.25
 AVERAGE_MATRIX_NAME = "average_matrix2"
+# Records how the saved group matrix was averaged, so a
+# saved matrix is only reused for the same --averaging.
+AVERAGING_FILE = "averaging.txt"
+AVERAGING_METHODS = ("mean", "weight")
 
 
-def process_fdt_matrix2(list_of_ptx_folds: list, group_mode: bool) -> object:
+def process_fdt_matrix2(
+    list_of_ptx_folds: list, group_mode: bool, averaging: str = "weight"
+) -> object:
     """
     Function to get group average matrix
 
@@ -26,6 +32,9 @@ def process_fdt_matrix2(list_of_ptx_folds: list, group_mode: bool) -> object:
     group_mode: bool
         average across subjects (True)
         or load a single subject (False)
+    averaging: str
+        how to average across subjects,
+        "mean" or "weight" (see avg_fdt)
 
     Returns
     -------
@@ -42,7 +51,7 @@ def process_fdt_matrix2(list_of_ptx_folds: list, group_mode: bool) -> object:
 
     if group_mode:
         try:
-            fdt_matrix2 = avg_fdt(list_of_fdt)
+            fdt_matrix2 = avg_fdt(list_of_fdt, averaging)
         except Exception as e:
             error_and_exit(False, f"Unable to load fdt_matrix2 due to {e}")
     if not group_mode:
@@ -133,12 +142,14 @@ def average_matrix_file(directory: str) -> str:
     return os.path.join(directory, f"{AVERAGE_MATRIX_NAME}.npy")
 
 
-def save_average_matrix(matrix: object, directory: str) -> None:
+def save_average_matrix(
+    matrix: object, directory: str, averaging: str = "weight"
+) -> None:
     """
     Function to save the group average matrix,
-    sparse as .npz or dense as .npy. Removes a
-    saved matrix in the other format so only
-    one is ever loaded.
+    sparse as .npz or dense as .npy, and how it
+    was averaged. Removes a saved matrix in the
+    other format so only one is ever loaded.
 
     Parameters
     ----------
@@ -146,6 +157,9 @@ def save_average_matrix(matrix: object, directory: str) -> None:
         scipy sparse matrix or np.ndarray
     directory: str
         directory to save to
+    averaging: str
+        how the matrix was averaged,
+        "mean" or "weight"
 
     Returns
     -------
@@ -166,8 +180,35 @@ def save_average_matrix(matrix: object, directory: str) -> None:
             )
         else:
             np.save(os.path.join(directory, f"{AVERAGE_MATRIX_NAME}.npy"), matrix)
+        with open(os.path.join(directory, AVERAGING_FILE), "w") as averaging_file:
+            averaging_file.write(f"{averaging}\n")
     except Exception as e:
         error_and_exit(False, f"Unable to save matrix due to {e}")
+
+
+def saved_averaging(directory: str) -> str:
+    """
+    Function to get how the saved group
+    matrix in a directory was averaged.
+    Matrices saved before the averaging
+    was recorded used the mean, so a folder
+    without the record reads as "mean".
+
+    Parameters
+    ----------
+    directory: str
+        directory holding the matrix
+
+    Returns
+    -------
+    str: string
+        "mean" or "weight"
+    """
+    averaging_path = os.path.join(directory, AVERAGING_FILE)
+    if not os.path.exists(averaging_path):
+        return "mean"
+    with open(averaging_path) as averaging_file:
+        return averaging_file.read().strip() or "mean"
 
 
 def load_previous_matrix(path: str) -> object:
@@ -200,17 +241,28 @@ def load_previous_matrix(path: str) -> object:
         return None
 
 
-def avg_fdt(list_of_matfiles: list) -> object:
+def avg_fdt(list_of_matfiles: list, averaging: str = "weight") -> object:
     """
-    Function to create an average group
+    Function to create a group average
     matrix. Each subject's matrix is scaled
     by 1e8/waytotal before averaging.
+
+    "mean" is the element-wise mean across
+    subjects. "weight" multiplies that mean
+    by the fraction of subjects with a
+    non-zero value at each element, so a
+    connection found in every subject keeps
+    its mean and one found in a single
+    subject is scaled by 1/N. No element is
+    set to zero by the weighting.
 
     Parameters
     ----------
     list_of_matfiles: list
         list of matricies
         for the group.
+    averaging: str
+        "weight" (default) or "mean".
 
     Returns
     -------
@@ -219,13 +271,30 @@ def avg_fdt(list_of_matfiles: list) -> object:
     """
     from tqdm import tqdm
 
+    error_and_exit(
+        averaging in AVERAGING_METHODS,
+        f"Averaging must be one of {', '.join(AVERAGING_METHODS)}, not {averaging}",
+    )
+    n_subjects = len(list_of_matfiles)
     sparse_matrix = None
+    presence = None
     for matrix in tqdm(list_of_matfiles, colour="magenta", unit=" Per matrix"):
         mat = load_single_matrix(matrix).tocsr()
         mat.eliminate_zeros()
         sparse_matrix = mat if sparse_matrix is None else sparse_matrix + mat
+        if averaging == "weight":
+            # Count subjects per element with the same sparsity pattern
+            subject_presence = mat.astype(np.float32, copy=True)
+            subject_presence.data[:] = 1
+            presence = (
+                subject_presence if presence is None else presence + subject_presence
+            )
+            del subject_presence
         del mat
-    sparse_matrix = (sparse_matrix / len(list_of_matfiles)).tocsr()
+    sparse_matrix = (sparse_matrix / n_subjects).tocsr()
+    if averaging == "weight":
+        sparse_matrix = sparse_matrix.multiply(presence / n_subjects).tocsr()
+        del presence
     return sparse_matrix.astype(np.float32)
 
 

@@ -78,6 +78,20 @@ def nfact_decomp_args() -> dict:
         """,
     )
     decomp_args.add_argument(
+        "--averaging",
+        dest="averaging",
+        default="weight",
+        type=str.lower,
+        choices=["mean", "weight"],
+        help="""
+        How to average subjects' matrices into the group matrix.
+        'mean' is the element-wise mean. 'weight' multiplies the
+        mean by the fraction of subjects with a streamline at each
+        element, down-weighting connections found in few subjects
+        without setting any to zero. Default is weight.
+        """,
+    )
+    decomp_args.add_argument(
         "-i",
         "--iterations",
         dest="iterations",

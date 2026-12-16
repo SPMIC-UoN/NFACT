@@ -273,7 +273,9 @@ class TestCommandBuilder:
             "algo": "NMF",
             "dim": "60",
             "iterations": "30",
-            "wta": True,
+            "wta_save": True,
+            "wta_thr": "1",
+            "no_sso": True,
             "cifti": True,
             "disk_save": True,
         }
@@ -282,9 +284,20 @@ class TestCommandBuilder:
         assert "-a" in cmd_nmf and "NMF" in cmd_nmf
         assert "-d" in cmd_nmf and "60" in cmd_nmf
         assert "-i" in cmd_nmf and "30" in cmd_nmf
-        assert "-w" in cmd_nmf
+        # Winner-takes-all is -W/-z; -w and -g are the NMF starting matrices
+        assert "-W" in cmd_nmf
+        assert cmd_nmf[cmd_nmf.index("-z") + 1] == "1"
+        assert "-w" not in cmd_nmf and "-g" not in cmd_nmf
+        assert "-X" in cmd_nmf
         assert "-C" in cmd_nmf
         assert "-D" in cmd_nmf
+        assert "--averaging" not in cmd_nmf
+
+        assert "--averaging" not in build_decomp_command(
+            {**state_nmf, "averaging": "weight"}
+        )
+        cmd_mean = build_decomp_command({**state_nmf, "averaging": "mean"})
+        assert cmd_mean[cmd_mean.index("--averaging") + 1] == "mean"
 
         state_ica = {
             "list_of_subjects": "/subs.txt",
@@ -895,6 +908,12 @@ class TestGuiTabs:
 
         tab.params["algo"].set("ICA")
         assert tab.ica_card.is_expanded() is True
+
+        # One winner-takes-all control (-W/-z on the outputs card)
+        assert "wta" not in tab.params and "wta_zhr" not in tab.params
+        assert "wta_save" in tab.params and "wta_thr" in tab.params
+        assert tab.params["no_sso"].get() is False
+        assert tab.params["averaging"].get() == "weight"
 
     def test_qc_tab(self, tk_root_fixture: tk.Tk, tmp_path) -> None:
         """

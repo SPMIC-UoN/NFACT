@@ -63,6 +63,7 @@ Please check the individual modules for further details on arguments.
           "algo": "NMF",
           "roi": false,
           "config": false,
+          "averaging": "weight",
           "iterations": "20",
           "n_cores": "1",
           "no_sso": false,

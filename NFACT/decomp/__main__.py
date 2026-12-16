@@ -31,6 +31,7 @@ from NFACT.decomp.decomposition.matrix_handling import (
     load_previous_matrix,
     average_matrix_file,
     save_average_matrix,
+    saved_averaging,
     prepare_matrix,
 )
 from NFACT.decomp.pipes.image_handling import (
@@ -127,6 +128,7 @@ def nfact_decomp_main(args: dict = None) -> None:
     matrix_time.tic()
     print_str = f"{col['pink']}NFACT Matrix:{col['reset']}"
     fdt_2_conn = None
+    averaging = str(args.get("averaging", "weight")).lower()
     save_directory = os.path.join(args["outdir"], "nfact_decomp", "group_averages")
 
     if args["matrix"]:
@@ -134,15 +136,24 @@ def nfact_decomp_main(args: dict = None) -> None:
         fdt_2_conn = load_previous_matrix(average_matrix_file(args["matrix"]))
 
     elif os.path.exists(average_matrix_file(save_directory)):
-        nprint(f"{print_str} Loading previously saved")
-        fdt_2_conn = load_previous_matrix(average_matrix_file(save_directory))
+        previous_averaging = saved_averaging(save_directory)
+        if not group_mode or previous_averaging == averaging:
+            nprint(f"{print_str} Loading previously saved")
+            fdt_2_conn = load_previous_matrix(average_matrix_file(save_directory))
+        else:
+            nprint(
+                f"{print_str} Saved matrix used {previous_averaging} averaging, "
+                f"re-averaging with {averaging}"
+            )
 
     if fdt_2_conn is None:
-        nprint(f"{print_str} Averaging") if group_mode else nprint(
+        nprint(f"{print_str} Averaging ({averaging})") if group_mode else nprint(
             f"{print_str} Loading Single Matrix"
         )
-        fdt_2_conn = prepare_matrix(process_fdt_matrix2(args["ptxdir"], group_mode))
-        save_average_matrix(fdt_2_conn, save_directory)
+        fdt_2_conn = prepare_matrix(
+            process_fdt_matrix2(args["ptxdir"], group_mode, averaging)
+        )
+        save_average_matrix(fdt_2_conn, save_directory, averaging)
         nprint(f"{col['pink']}Saving Matrix:{col['reset']} {save_directory}")
     else:
         fdt_2_conn = prepare_matrix(fdt_2_conn)

@@ -16,6 +16,7 @@ from NFACT.decomp.decomposition.matrix_handling import (
     load_previous_matrix,
     prepare_matrix,
     save_average_matrix,
+    saved_averaging,
 )
 from NFACT.decomp.decomposition.nmf_runs import nmf_decomp
 from NFACT.decomp.decomposition.sso.nmfsso import NMFsso
@@ -88,13 +89,81 @@ def test_average_keeps_union(three_subjects: list) -> None:
     -------
     None
     """
-    average = avg_fdt(three_subjects)
+    average = avg_fdt(three_subjects, "mean")
     assert sps.isspmatrix_csr(average) and average.dtype == np.float32
     expected = np.zeros(SHAPE)
     expected[0, 0] = (10 + 20 / 2 + 30) / 3
     expected[1, 1] = (4 + 6 / 2) / 3
     expected[2, 2] = 1 / 3
     np.testing.assert_allclose(average.toarray(), expected, rtol=1e-6)
+
+
+def test_weighted_average_scales_by_subject_fraction(three_subjects: list) -> None:
+    """
+    Weighted averaging multiplies each element's mean by the
+    fraction of subjects with a non-zero value there, keeps
+    the same non-zeros as the mean and sets none to zero.
+
+    Parameters
+    ----------
+    three_subjects: list
+        paths to the subjects' matrices
+
+    Returns
+    -------
+    None
+    """
+    mean_average = avg_fdt(three_subjects, "mean")
+    weighted = avg_fdt(three_subjects)
+    assert sps.isspmatrix_csr(weighted) and weighted.dtype == np.float32
+    expected = np.zeros(SHAPE)
+    expected[0, 0] = (10 + 20 / 2 + 30) / 3 * 3 / 3
+    expected[1, 1] = (4 + 6 / 2) / 3 * 2 / 3
+    expected[2, 2] = 1 / 3 * 1 / 3
+    np.testing.assert_allclose(weighted.toarray(), expected, rtol=1e-6)
+    assert weighted.nnz == mean_average.nnz == 3
+
+
+def test_unknown_averaging_exits(three_subjects: list) -> None:
+    """
+    An averaging method other than mean or weight exits.
+
+    Parameters
+    ----------
+    three_subjects: list
+        paths to the subjects' matrices
+
+    Returns
+    -------
+    None
+    """
+    with pytest.raises(SystemExit):
+        avg_fdt(three_subjects, "median")
+
+
+def test_saved_averaging_is_recorded(tmp_path: Path) -> None:
+    """
+    The averaging method is saved next to the matrix (weight
+    by default), and a folder without the record (older runs)
+    reads as mean.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    assert saved_averaging(str(tmp_path)) == "mean"
+    average = sps.random(
+        10, 8, density=0.2, format="csr", random_state=3, dtype=np.float32
+    )
+    save_average_matrix(average, str(tmp_path), "mean")
+    assert saved_averaging(str(tmp_path)) == "mean"
+    save_average_matrix(average, str(tmp_path))
+    assert saved_averaging(str(tmp_path)) == "weight"
 
 
 def test_prepare_matrix_chooses_sparse_or_dense() -> None:
