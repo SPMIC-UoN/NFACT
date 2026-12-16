@@ -24,7 +24,6 @@ from NFACT.qc.nfactQc_functions import (
     hitcount,
     nfactQc_dir,
     normalization,
-    remove_numerical_zeros,
     save_gifti,
     save_nifti,
     scoring,
@@ -116,31 +115,6 @@ def test_normalization_and_scoring() -> None:
     raw_scores = scoring(test_image_data, normalize=False, threshold=2)
     assert raw_scores["threshold"] == 0
     assert np.array_equal(raw_scores["scores"], test_image_data)
-
-
-def test_raw_hitcount_ignores_numerical_zeros() -> None:
-    """
-    Function to test that unthresholded hitmaps do not count
-    values below float32 precision relative to the component
-    maximum (left by the multiplicative NMF updates).
-
-    Parameters
-    ----------
-    None
-
-    Returns
-    -------
-    None
-    """
-    volume_data = np.zeros((2, 2, 1, 2), dtype=np.float32)
-    volume_data[..., 0] = np.array([[[1.0], [1e-45]], [[1e-3], [0.0]]])
-    volume_data[..., 1] = np.array([[[-2.0], [-1e-30]], [[0.5], [1e-12]]])
-    cleaned = remove_numerical_zeros(volume_data)
-    assert cleaned[0, 1, 0, 0] == 0 and cleaned[0, 1, 0, 1] == 0
-    assert cleaned[1, 1, 0, 1] == 0
-    assert cleaned[1, 0, 0, 0] == np.float32(1e-3)
-    hits = volume_hitcount_maps(volume_data, threshold=2, normalize=False)
-    assert hits["hitcount"][..., 0].tolist() == [[2, 0], [2, 0]]
 
 
 def test_hitcount_and_binary_mask() -> None:

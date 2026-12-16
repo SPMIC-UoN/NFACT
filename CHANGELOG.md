@@ -10,7 +10,6 @@
 - GUI nfact_decomp tab: removed the second "Winner Takes All" toggle and "WTA Z-threshold" field from the Factorisation Parameters card. They sent -w and -g, which are --wm_matrix and --gm_matrix, so turning them on made nfact_decomp exit with an argparse error. Winner-takes-all is the toggle and threshold on the Outputs card (-W, -z)
 - GUI nfact_decomp tab: the -X toggle is labelled "Exclude SSO (single NMF)" (was "Skip Decomp Computation")
 - nfact_Qc read volume (NIfTI) component maps as int32, truncating every value below 1 to 0 (the maps are saved as floats), so the white matter hitmaps, masks and z-scored hitmaps, and those of volume grey matter seeds, depended on the arbitrary scale of the components. On a 4-subject HCP NMF dim 75 run this gave 3.4 instead of 16.7 non-zero components per tract voxel. Maps are now read as float32. CIFTI and GIFTI grey matter were not affected
-- nfact_Qc unthresholded volume hitmaps and masks (white matter, volume seeds and CIFTI subcortical voxels) counted the tiny values the multiplicative NMF updates leave where a component has no connectivity (down to 1e-45). Values below float32 precision relative to the component's largest value are now treated as zero. The z-scored maps are unchanged
 
 ## 11/12/2026
 
