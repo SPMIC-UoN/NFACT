@@ -49,7 +49,17 @@ nfact_decomp averages the subjects' connectivity matrices (each scaled by 1e8/wa
 
 The group matrix is kept sparse when at most 25% of it is non-zero, and is decomposed sparse by NMF on the CPU and the GPU. Above 25% a dense matrix uses less memory, so it is made dense as before. ICA always uses a dense matrix.
 
-The group matrix is saved in ``group_averages`` as ``average_matrix2.npz`` (sparse) or ``average_matrix2.npy`` (dense), and reused by later runs.
+``--averaging`` chooses how the subjects are combined:
+
+- ``weight`` (default): the mean multiplied by the fraction of subjects with a streamline at that element. A connection found in every subject keeps its mean;
+  one found in a single subject is scaled by 1/N. The weight comes from the data, so there is no threshold to choose, and no element is set to zero:
+  the group matrix has the same non-zeros as with ``mean``. Connections that are inconsistent across subjects, which are mostly a few streamlines,
+  contribute less to the decomposition.
+- ``mean``: the element-wise mean across subjects (the default before 16/12/2026).
+
+The group matrix is saved in ``group_averages`` as ``average_matrix2.npz`` (sparse) or ``average_matrix2.npy`` (dense), with the averaging used in
+``averaging.txt``, and reused by later runs with the same ``--averaging``. A run with a different ``--averaging`` re-averages and replaces it.
+Group matrices saved before ``averaging.txt`` existed were averaged with ``mean``, so a ``weight`` run re-averages them.
 
 Other decomposition options 
 ===========================
@@ -79,7 +89,7 @@ Usage
 .. code-block:: text
 
     nfact_decomp [-h] [-hh] [-O] [-l LIST_OF_SUBJECTS][-o OUTDIR] [-G] [--seeds SEEDS] 
-    [--roi ROI] [-m MATRIX] [-f CONFIG] [-a ALGO] [-d DIM] [-i ITERATIONS] [-n N_CORES] 
+    [--roi ROI] [-m MATRIX] [-f CONFIG] [-a ALGO] [-d DIM] [--averaging {mean,weight}] [-i ITERATIONS] [-n N_CORES] 
     [-X NO_SSO] [-C] [-D] [-W] [-z WTA_ZTHR] [-N] [-c COMPONENTS]
     [-p PCA_TYPE] [-S]
 
@@ -117,6 +127,9 @@ Decomposition options:
   -d, --dim 
     Number of dimensions to retain after running NMF/ICA. NMF-sso clusters the runs into this many components
     (fewer only if the runs' components cannot be told apart, which is reported). Default is 200 as this provides the best coverage for whole brain seeds. May not work for all data
+  --averaging
+    How to average subjects' matrices into the group matrix: weight (default; the mean multiplied by the
+    fraction of subjects with a streamline at each element) or mean. See Group average matrix.
   -i, --iterations 
     Number of iterations of NMF for the NMF-sso. Default is 20
   -n, --n_cores 

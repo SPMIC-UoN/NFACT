@@ -305,12 +305,11 @@ def build_decomp_command(state: dict) -> list:
         command_list.extend(["-i", str(state["iterations"]).strip()])
     if state.get("n_cores"):
         command_list.extend(["-n", str(state["n_cores"]).strip()])
+    averaging = str(state.get("averaging") or "weight").strip().lower()
+    if averaging != "weight":
+        command_list.extend(["--averaging", averaging])
 
-    if state.get("wta"):
-        command_list.append("-w")
-    if state.get("wta_zhr"):
-        command_list.extend(["-g", str(state["wta_zhr"]).strip()])
-    if state.get("no_decomp"):
+    if state.get("no_sso"):
         command_list.append("-X")
 
     # ICA-specific options

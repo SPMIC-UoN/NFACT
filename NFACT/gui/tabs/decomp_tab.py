@@ -297,7 +297,7 @@ class DecompTab(BaseModuleTab):
         card = Card(
             self.scrollable_frame,
             title="Factorisation Parameters",
-            subtitle="Algorithm selection, dimensions, iterations, and winner-takes-all",
+            subtitle="Algorithm selection, dimensions, iterations, group averaging and NMF-sso",
             initially_expanded=True,
             theme_manager=self.theme_manager,
         )
@@ -363,52 +363,46 @@ class DecompTab(BaseModuleTab):
         )
         iter_spinbox.pack(fill="x")
 
+        averaging_container = ttk.Frame(row_params, style="Surface.TFrame")
+        averaging_var = self.create_string_var("averaging", "weight")
+        averaging_label = FieldLabel(
+            averaging_container,
+            text="Group averaging",
+            flag="--averaging",
+            tooltip_text=(
+                "How subjects' matrices are averaged: 'weight' (default, the mean "
+                "scaled by the fraction of subjects with each connection) or 'mean'."
+            ),
+        )
+        averaging_label.pack(fill="x", pady=(0, 2))
+        averaging_combo = ttk.Combobox(
+            averaging_container,
+            textvariable=averaging_var,
+            values=["mean", "weight"],
+            state="readonly",
+            style="TCombobox",
+        )
+        averaging_combo.pack(fill="x")
+
         place_in_form_grid(
             row_params,
-            [dim_container, algo_container, iter_container],
-            columns=3,
+            [dim_container, algo_container, iter_container, averaging_container],
+            columns=4,
         )
 
         row_toggles = ttk.Frame(card.content_frame, style="Surface.TFrame")
         row_toggles.grid(row=1, column=0, sticky="ew", pady=(4, 2))
 
-        wta_var = self.create_bool_var("wta", False)
-        toggle_wta = create_toggle(
+        no_sso_var = self.create_bool_var("no_sso", False)
+        toggle_no_sso = create_toggle(
             row_toggles,
-            text="Winner Takes All",
-            variable=wta_var,
-            flag="-w",
-            tooltip_text="Perform winner-takes-all hard classification.",
-            theme_manager=self.theme_manager,
-        )
-        toggle_wta.pack(side="left", padx=(0, 16))
-
-        wta_zhr_var = self.create_string_var("wta_zhr", "")
-        wta_container = ttk.Frame(row_toggles, style="Surface.TFrame")
-        wta_container.pack(side="left", padx=(0, 16))
-
-        wta_zhr_label = FieldLabel(
-            wta_container,
-            text="WTA Z-threshold",
-            flag="-g",
-            tooltip_text="Z-score threshold for winner-takes-all.",
-        )
-        wta_zhr_label.pack(side="left", padx=(0, 6))
-        wta_zhr_entry = ttk.Entry(
-            wta_container, textvariable=wta_zhr_var, width=6, style="TEntry"
-        )
-        wta_zhr_entry.pack(side="left")
-
-        no_decomp_var = self.create_bool_var("no_decomp", False)
-        toggle_no_decomp = create_toggle(
-            row_toggles,
-            text="Skip Decomp Computation",
-            variable=no_decomp_var,
+            text="Exclude SSO (single NMF)",
+            variable=no_sso_var,
             flag="-X",
-            tooltip_text="Skip computation and run outputs only.",
+            tooltip_text="Run a single NMF instead of NMF-sso.",
             theme_manager=self.theme_manager,
         )
-        toggle_no_decomp.pack(side="left")
+        toggle_no_sso.pack(side="left")
 
     def _build_ica_card(self) -> None:
         """Build ICA-specific options card (PCA components, PCA type, sign flip).

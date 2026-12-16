@@ -1,5 +1,15 @@
 # ChangeLog
 
+## 16/12/2026
+
+### New Features
+- nfact_decomp --averaging weight|mean (default weight; mean is the old behaviour). weight multiplies each element of the group mean by the fraction of subjects with a streamline there, so connections found in few subjects contribute less without any threshold; no element is set to zero. The averaging used is saved in group_averages/averaging.txt, and a saved group matrix is only reused by a run with the same --averaging. Group matrices saved before this have no record and count as mean, so the next default run re-averages them. Chosen as the default after comparing the two on 4 HCP subjects (NMF dim 75, SSO): weight gave more stable (median stability index 0.877 vs 0.855) and more concentrated components with the same fit
+- GUI: "Group averaging" selector on the nfact_decomp tab
+
+### Bug fixes
+- GUI nfact_decomp tab: removed the second "Winner Takes All" toggle and "WTA Z-threshold" field from the Factorisation Parameters card. They sent -w and -g, which are --wm_matrix and --gm_matrix, so turning them on made nfact_decomp exit with an argparse error. Winner-takes-all is the toggle and threshold on the Outputs card (-W, -z)
+- GUI nfact_decomp tab: the -X toggle is labelled "Exclude SSO (single NMF)" (was "Skip Decomp Computation")
+
 ## 11/12/2026
 
 ### Changes
