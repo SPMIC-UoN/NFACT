@@ -733,7 +733,7 @@ def get_volume_data(img_path: str) -> np.ndarray:
     import nibabel as nb
 
     vol = nb.load(img_path)
-    return vol.get_fdata().astype(np.int32)
+    return vol.get_fdata(dtype=np.float32)
 
 
 def get_surface_data(img_path: str) -> np.ndarray:

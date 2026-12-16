@@ -14,6 +14,10 @@ from NFACT.base.imagehandling import (
     create_dscalar,
 )
 
+# Values below float32 precision relative to a component's
+# largest value are numerically zero
+FLOAT32_EPS = float(np.finfo(np.float32).eps)
+
 
 def extract_seeds_from_log(log_file: str) -> list:
     """
@@ -186,10 +190,37 @@ def binary_mask(binary_masks: np.array) -> np.ndarray:
     return np.any(binary_masks, axis=-1).astype(np.uint8)
 
 
+def remove_numerical_zeros(img_data: np.ndarray) -> np.ndarray:
+    """
+    Function to set values that are numerically zero
+    to zero. The multiplicative NMF updates leave many
+    tiny non-zero values (down to 1e-45) where a component
+    has no connectivity. Values below float32 precision
+    relative to the component's largest absolute value
+    (eps * max |value|) are set to zero.
+
+    Parameters
+    ----------
+    img_data: np.ndarray
+        array with components as the last axis
+
+    Returns
+    -------
+    np.ndarray: array
+        copy of img_data with numerical
+        zeros set to zero
+    """
+    magnitudes = np.abs(img_data)
+    reduce_axes = tuple(range(img_data.ndim - 1))
+    floor = FLOAT32_EPS * magnitudes.max(axis=reduce_axes, keepdims=True)
+    return np.where(magnitudes < floor, 0, img_data)
+
+
 def scoring(img_data: np.array, normalize: bool, threshold: int) -> dict:
     """
     Function to zscore hitmap if normlaise given
-    else returns the raw values.
+    else returns the raw values (components as the
+    last axis) with numerical zeros removed.
 
     Parameters
     ----------
@@ -207,7 +238,7 @@ def scoring(img_data: np.array, normalize: bool, threshold: int) -> dict:
     """
     if normalize:
         return {"scores": normalization(img_data), "threshold": int(threshold)}
-    return {"scores": img_data, "threshold": 0}
+    return {"scores": remove_numerical_zeros(img_data), "threshold": 0}
 
 
 def volume_hitcount_maps(img_data: np.array, threshold: int, normalize=True) -> dict:
