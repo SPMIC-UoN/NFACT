@@ -286,6 +286,19 @@ def test_mat2vol_and_save_white_matter(
     loaded_volume_data = get_volume_data(saved_volume_path)
     assert loaded_volume_data.shape == (10, 10, 10, number_components)
 
+    # Values below 1 must survive loading (they were truncated to 0 as int32)
+    small_matrix = np.full((number_components, number_voxels), 0.25, dtype=np.float32)
+    small_base = tmp_path / "test_wm_small"
+    save_white_matter(
+        small_matrix,
+        synthetic_lookup_and_coords["lookup_volume"],
+        synthetic_lookup_and_coords["tract_coords"],
+        str(small_base),
+    )
+    small_data = get_volume_data(f"{small_base}.nii.gz")
+    assert small_data.dtype == np.float32
+    np.testing.assert_allclose(small_data.max(), 0.25)
+
 
 def test_save_grey_matter_volume_and_gifti(
     tmp_path: Path,
