@@ -402,6 +402,76 @@ def test_mat2vol_and_save_volume(tmp_path: Path, synthetic_nifti_seed: str) -> N
     assert output_path.exists()
 
 
+@pytest.mark.parametrize("seed_dtype", [np.uint8, np.int16, np.int32, np.float32])
+def test_save_grey_matter_volume_keeps_float_precision(
+    tmp_path: Path, seed_dtype: type
+) -> None:
+    """
+    Regression test: volume grey matter components must be
+    saved as float32 whatever the seed mask's data type.
+    Saving with an integer seed header (e.g. a uint8 mask)
+    used to quantise G to 256 levels and zero small values.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    seed_dtype: type
+        data type the seed mask is stored as
+
+    Returns
+    -------
+    None
+    """
+    seed_volume = np.zeros((10, 10, 10), dtype=seed_dtype)
+    seed_volume[3:7, 3:7, 3:7] = 1
+    affine = np.diag([-0.15, 0.15, 0.15, 1.0])
+    seed_path = tmp_path / "seed.nii.gz"
+    nib.save(nib.Nifti1Image(seed_volume, affine), str(seed_path))
+
+    coordinates = np.array([[3, 3, 3], [4, 4, 4], [5, 5, 5], [6, 6, 6]], dtype=int)
+    grey_component = np.array(
+        [[0.1, 47.3], [0.3, 98.0], [1.0, 192.7], [2.5, 1e-4]], dtype=np.float32
+    )
+    output_file = tmp_path / "gm_out.nii.gz"
+    save_grey_matter_volume(
+        grey_component, str(output_file), str(seed_path), coordinates
+    )
+
+    saved = nib.load(str(output_file))
+    assert saved.get_data_dtype() == np.float32
+    np.testing.assert_allclose(saved.affine, affine)
+    data = saved.get_fdata()
+    assert data.shape == (10, 10, 10, 2)
+    np.testing.assert_allclose(
+        data[tuple(coordinates.T)], grey_component, rtol=1e-6, atol=0
+    )
+    assert np.count_nonzero(data) == grey_component.size
+
+
+def test_save_volume_ignores_integer_reference_dtype(tmp_path: Path) -> None:
+    """
+    save_volume takes the affine and header from the
+    reference image but must not inherit an integer data type.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    reference = nib.Nifti1Image(np.zeros((4, 4, 4), dtype=np.uint8), np.eye(4))
+    values = np.linspace(0, 3, 64, dtype=np.float32).reshape(4, 4, 4)
+    output_path = tmp_path / "from_uint8_reference.nii.gz"
+    save_volume(reference, values, str(output_path))
+    saved = nib.load(str(output_path))
+    assert saved.get_data_dtype() == np.float32
+    np.testing.assert_allclose(saved.get_fdata(), values, rtol=1e-6, atol=0)
+
+
 def test_rename_and_name_seed(tmp_path: Path) -> None:
     """
     Function to test rename_seed and name_seed.
