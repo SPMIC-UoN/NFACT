@@ -129,7 +129,15 @@ def check_files_are_imaging_files(path: str) -> bool:
 
 def save_volume(base_volume: object, data_to_save: np.ndarray, filename: str) -> None:
     """
-    Function wrapper around saving Nifti1Image
+    Function wrapper around saving Nifti1Image.
+    Data is always saved as float32. The base
+    volume only supplies the affine and the
+    rest of the header: its data type is not
+    kept, because nibabel would otherwise store
+    float data in an integer reference type
+    (e.g. a uint8 seed mask) with a scale factor,
+    quantising it to 256 levels and zeroing small
+    values.
 
     Parameters
     ----------
@@ -150,8 +158,13 @@ def save_volume(base_volume: object, data_to_save: np.ndarray, filename: str) ->
     """
     import nibabel as nb
 
+    header = base_volume.header.copy()
+    header.set_data_dtype(np.float32)
+    header.set_slope_inter(None, None)
     nb.Nifti1Image(
-        data_to_save.astype(float), header=base_volume.header, affine=base_volume.affine
+        np.asarray(data_to_save, dtype=np.float32),
+        header=header,
+        affine=base_volume.affine,
     ).to_filename(filename)
 
 
