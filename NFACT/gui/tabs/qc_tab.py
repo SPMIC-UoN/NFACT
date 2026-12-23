@@ -13,6 +13,7 @@ from NFACT.gui.widgets.card import Card
 from NFACT.gui.widgets.field_label import FieldLabel
 from NFACT.gui.widgets.path_fields import DirectorySelectorField
 from NFACT.gui.widgets.toggle_switch import create_toggle
+from NFACT.qc.nfactQc_args import DEFAULT_THRESHOLDS
 
 
 class QcTab(BaseModuleTab):
@@ -137,28 +138,33 @@ class QcTab(BaseModuleTab):
         )
         algo_combo.pack(fill="x")
 
-        thresh_container = ttk.Frame(params_grid, style="Surface.TFrame")
-        thresh_var = self.create_string_var("threshold", "2")
-        thresh_label = FieldLabel(
-            thresh_container,
-            text="Z-score threshold",
-            flag="-t",
-            tooltip_text="Z-score threshold applied to build binary hitmaps.",
-        )
-        thresh_label.pack(fill="x", pady=(0, 2))
-        thresh_spinbox = ttk.Spinbox(
-            thresh_container,
-            from_=0,
-            to=20,
-            textvariable=thresh_var,
-            style="TSpinbox",
-        )
-        thresh_spinbox.pack(fill="x")
+        thresh_containers = []
+        for name, matter, default in (
+            ("grey_threshold", "Grey", DEFAULT_THRESHOLDS[0]),
+            ("white_threshold", "White", DEFAULT_THRESHOLDS[1]),
+        ):
+            thresh_container = ttk.Frame(params_grid, style="Surface.TFrame")
+            thresh_label = FieldLabel(
+                thresh_container,
+                text=f"{matter} matter z-score threshold",
+                flag="-t",
+                tooltip_text=f"Z-score threshold for the {matter.lower()} matter hitmaps (default: {default}).",
+            )
+            thresh_label.pack(fill="x", pady=(0, 2))
+            thresh_spinbox = ttk.Spinbox(
+                thresh_container,
+                from_=0,
+                to=20,
+                textvariable=self.create_string_var(name, str(default)),
+                style="TSpinbox",
+            )
+            thresh_spinbox.pack(fill="x")
+            thresh_containers.append(thresh_container)
 
         place_in_form_grid(
             params_grid,
-            [dim_container, algo_container, thresh_container],
-            columns=3,
+            [dim_container, algo_container, *thresh_containers],
+            columns=2,
         )
 
         overwrite_var = self.create_bool_var("overwrite", False)

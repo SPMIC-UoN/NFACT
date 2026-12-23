@@ -1,5 +1,20 @@
 # ChangeLog
 
+## 23/12/2026
+
+### Bug fixes
+- nfact --pp_skip and nfact --file_tree no longer crash with a TypeError when run from the command line. Neither needs --seed, --warps or --bpx
+- nfact run from the command line without --roi or --file_tree (e.g. volume seeds) no longer crashes with a KeyError
+- nfact run from the command line no longer crashes with a TypeError when nfact_pp starts tractography (n_cores was None)
+- nfact_decomp accepts iterations and n_cores as strings, which is how the nfact command line and nfact_config -C files give their defaults. NMF with SSO crashed with a TypeError on them
+- nfact passes --threshold (or the config file's nfact_qc threshold) to nfact_Qc. Before, any non-zero value was replaced by 2. An invalid threshold now stops nfact before any stage runs
+- nfact_Qc surface hitmaps (GIFTI, and the cortex of CIFTI) use the threshold given. Before, they were always thresholded at z > 1
+
+### Changes
+- nfact_Qc -t and nfact --threshold take two numbers, grey matter then white matter, e.g. --threshold 1 2 (the default). Decimals are allowed. By default white matter (z > 2) and cortical surface (z > 1) hitmaps are the same as before. Volume grey matter hitmaps (volume seeds, and the subcortex of CIFTI) are now thresholded at z > 1 instead of z > 2
+- Config files with a single nfact_qc threshold still run: it is used for white matter, with the default for grey matter
+- GUI: separate grey and white matter thresholds on the pipeline and nfact_Qc tabs
+
 ## 16/12/2026
 
 ### New Features

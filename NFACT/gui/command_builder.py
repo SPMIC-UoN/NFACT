@@ -4,6 +4,8 @@ Command builder for generating NFACT CLI commands from graphical user interface 
 
 import shlex
 
+from NFACT.qc.nfactQc_args import DEFAULT_THRESHOLDS
+
 
 def format_command_string(command_arguments: list) -> str:
     """
@@ -60,6 +62,33 @@ def append_cluster_options(
         command_list.extend(["-cqos", str(state["cluster_qos"]).strip()])
     if state.get("gpu"):
         command_list.append(gpu_flag)
+
+
+def qc_threshold_options(state: dict, flag: str) -> list:
+    """
+    Get the nfact_Qc grey and white matter threshold options.
+
+    Parameters
+    ----------
+    state: dict
+        Dictionary of state values from the pipeline or quality control tab.
+    flag: str
+        Threshold flag of the command.
+
+    Returns
+    -------
+    options: list
+        Flag and both thresholds. Empty when both are the default.
+    """
+    thresholds = [
+        str(state.get(name) or default).strip() or str(default)
+        for name, default in zip(
+            ("grey_threshold", "white_threshold"), DEFAULT_THRESHOLDS
+        )
+    ]
+    if thresholds == [str(default) for default in DEFAULT_THRESHOLDS]:
+        return []
+    return [flag, *thresholds]
 
 
 def build_pipeline_command(state: dict) -> list:
@@ -149,8 +178,8 @@ def build_pipeline_command(state: dict) -> list:
             command_list.extend(["-rf", str(state["rf_decomp"]).strip()])
 
     # QC threshold
-    if not state.get("qc_skip") and state.get("threshold"):
-        command_list.extend(["--threshold", str(state["threshold"]).strip()])
+    if not state.get("qc_skip"):
+        command_list.extend(qc_threshold_options(state, "--threshold"))
 
     return command_list
 
@@ -364,8 +393,7 @@ def build_qc_command(state: dict) -> list:
         command_list.extend(["-d", str(state["dim"]).strip()])
     if state.get("algo"):
         command_list.extend(["-a", str(state["algo"]).strip()])
-    if state.get("threshold") and str(state["threshold"]) != "2":
-        command_list.extend(["-t", str(state["threshold"]).strip()])
+    command_list.extend(qc_threshold_options(state, "-t"))
     if state.get("overwrite"):
         command_list.append("-O")
 

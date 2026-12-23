@@ -85,6 +85,30 @@ def check_pca(pca_type):
     return pca_type.lower()
 
 
+def process_whole_number(value: object, name: str) -> int:
+    """
+    Function to process an argument that is
+    a whole number. The nfact pipeline and
+    config files give numbers as strings.
+
+    Parameters
+    ----------
+    value: object
+        value of the argument
+    name: str
+        name of the argument
+
+    Returns
+    -------
+    int: int
+        value as an int
+    """
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        error_and_exit(False, f"{name} must be a whole number, not {value}")
+
+
 def process_command_args(args: dict) -> dict:
     """
     Function to process command line arguments.
@@ -100,6 +124,9 @@ def process_command_args(args: dict) -> dict:
     args: dict
     """
     args["dim"] = process_dim(args["dim"])
+    for name in ("iterations", "n_cores"):
+        if name in args:
+            args[name] = process_whole_number(args[name], name)
     if args["wta_zthr"]:
         args["wta_zthr"] = process_wta_zhr(args["wta_zthr"])
     if args["algo"] == "nmf":

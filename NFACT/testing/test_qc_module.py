@@ -23,6 +23,7 @@ from NFACT.qc.nfactQc_functions import (
     get_latest_log_file,
     hitcount,
     nfactQc_dir,
+    process_thresholds,
     normalization,
     save_gifti,
     save_nifti,
@@ -286,7 +287,7 @@ def test_nfactqc_dir_check_and_main(tmp_path: Path) -> None:
         "nfact_folder": str(decomp_study),
         "dim": "2",
         "algo": "NMF",
-        "threshold": 1,
+        "threshold": [1, 2],
         "overwrite": True,
     }
     nfactQc_main(qc_main_args)
@@ -378,3 +379,119 @@ def test_cifti_volume_models_surface_only(tmp_path: Path) -> None:
         str(path),
     )
     assert cifti_volume_models(nb.load(str(path))) is None
+
+
+@pytest.mark.parametrize(
+    "threshold, expected",
+    [
+        ([1.5, 3], [1.5, 3]),
+        (["0", "2"], [0, 2]),
+        (None, [1, 2]),
+        (False, [1, 2]),
+        ("3", [1, 3]),
+        (2, [1, 2]),
+    ],
+)
+def test_process_thresholds(threshold: object, expected: list) -> None:
+    """
+    Function to test the thresholds are grey then white matter, with a
+    single value from an old config file used for white matter.
+
+    Parameters
+    ----------
+    threshold: object
+        Threshold given.
+    expected: list
+        Grey and white matter thresholds.
+
+    Returns
+    -------
+    None
+    """
+    assert process_thresholds(threshold) == expected
+
+
+@pytest.mark.parametrize("threshold", [[1], [1, 2, 3], [1, "high"], [1, -2], "nan"])
+def test_process_thresholds_invalid(threshold: object) -> None:
+    """
+    Function to test thresholds that cannot be used exit with an error.
+
+    Parameters
+    ----------
+    threshold: object
+        Threshold given.
+
+    Returns
+    -------
+    None
+    """
+    with pytest.raises(SystemExit) as exit_error:
+        process_thresholds(threshold)
+    assert exit_error.value.code == 1
+
+
+def test_surface_hitmaps_use_threshold(tmp_path: Path) -> None:
+    """
+    Function to test the thresholded surface hitmap uses the threshold given
+    and the raw surface hitmap does not depend on it.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+
+    Returns
+    -------
+    None
+    """
+    components = np.random.default_rng(0).gamma(0.3, 1, (40, 200)).astype(np.float32)
+    meta = nb.gifti.GiftiMetaData({"Name": "test"})
+    zscores = (components - components.mean(axis=0)) / components.std(axis=0)
+    for threshold in (1, 2.5):
+        for normalize, cut in ((True, threshold), (False, 0)):
+            out_name = str(tmp_path / f"surface_{threshold}_{normalize}")
+            create_gifti_hitmap(components, out_name, threshold, meta, normalize)
+            hitmap = nb.load(f"{out_name}.func.gii").darrays[0].data
+            assert np.array_equal(hitmap, np.sum(zscores > cut, axis=0))
+
+
+def test_main_uses_grey_and_white_thresholds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Function to test nfactQc_main thresholds grey matter at the first value
+    and white matter at the second.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    decomp_dir = tmp_path / "components" / "NMF" / "decomp"
+    decomp_dir.mkdir(parents=True)
+    image = nb.Nifti1Image(np.ones((3, 3, 3, 2), dtype=np.float32), np.eye(4))
+    for name in ("W_NMF_dim2.nii.gz", "G_NMF_dim2_seed.nii.gz"):
+        nb.save(image, str(decomp_dir / name))
+    used = {}
+    monkeypatch.setattr(
+        "NFACT.qc.__main__.create_hitmaps",
+        lambda img_type, data, filename, threshold, img: used.update(
+            {Path(filename).name[0]: threshold}
+        ),
+    )
+    nfactQc_main(
+        {
+            "nfact_folder": str(tmp_path),
+            "dim": "2",
+            "algo": "NMF",
+            "threshold": [0.5, 3],
+            "overwrite": True,
+        }
+    )
+    assert used == {"G": 0.5, "W": 3}

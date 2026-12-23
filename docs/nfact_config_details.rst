@@ -82,7 +82,7 @@ Please check the individual modules for further details on arguments.
           "n_cores": false
       },
       "nfact_qc": {
-          "threshold": "2"
+          "threshold": [1, 2]
       }
   }
 

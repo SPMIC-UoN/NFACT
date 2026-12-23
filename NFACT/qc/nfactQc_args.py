@@ -2,6 +2,9 @@ import argparse
 from NFACT.base.utils import colours, no_args
 from NFACT.base.base_args import algo_arg, nfact_decomp_folder
 
+# Z scores for the thresholded hitmaps: grey matter, white matter
+DEFAULT_THRESHOLDS = (1, 2)
+
 
 def nfact_qc_args() -> dict:
     """
@@ -28,12 +31,15 @@ def nfact_qc_args() -> dict:
         "-t",
         "--threshold",
         dest="threshold",
-        default=2,
+        nargs=2,
+        type=float,
+        metavar=("GM", "WM"),
+        default=DEFAULT_THRESHOLDS,
         help="""
-        Threshold value for z scoring the number of times
-        a component comes up in a voxel in the image.
-        Values below this z score are treated as noise and 
-        discarded in the non raw image. 
+        Two z scores to threshold the hitmaps at, grey matter
+        then white matter. Component values below this z score 
+        are treated as noise and discarded in the threshold 
+        images. Default is 1 2. 
         """,
     )
     args.add_argument(

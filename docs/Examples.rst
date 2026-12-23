@@ -81,7 +81,7 @@ Config File
           "n_cores": 10
       },
       "nfact_qc": {
-          "threshold": "2"
+          "threshold": [1, 2]
       }
   }
 
@@ -160,7 +160,7 @@ Config file
           "n_cores": 10
       },
       "nfact_qc": {
-          "threshold": "2"
+          "threshold": [1, 2]
       }
   }
 
@@ -245,7 +245,7 @@ Config file
           "n_cores": false
       },
       "nfact_qc": {
-          "threshold": "1"
+          "threshold": [1, 2]
       }
   }
 
@@ -327,7 +327,7 @@ Config file
           "n_cores": false
       },
       "nfact_qc": {
-          "threshold": "1"
+          "threshold": [1, 2]
       }
   }
 

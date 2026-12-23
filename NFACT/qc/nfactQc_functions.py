@@ -5,6 +5,7 @@ from ast import literal_eval
 import numpy as np
 from glob import glob
 from NFACT.base.utils import error_and_exit
+from NFACT.qc.nfactQc_args import DEFAULT_THRESHOLDS
 from NFACT.base.setup import make_directory
 from NFACT.base.imagehandling import (
     get_volume_data,
@@ -147,7 +148,7 @@ def normalization(img_data: np.array) -> np.array:
     return z_scores.reshape(img_data.shape)
 
 
-def hitcount(comp_scores: np.array, threshold: int) -> dict:
+def hitcount(comp_scores: np.array, threshold: float) -> dict:
     """
     Function to count up the number of times
 
@@ -155,7 +156,7 @@ def hitcount(comp_scores: np.array, threshold: int) -> dict:
     ----------
     comp_scores: np.array
        component scores
-    threshold: int
+    threshold: float
         threshold components at
 
     Return
@@ -186,7 +187,7 @@ def binary_mask(binary_masks: np.array) -> np.ndarray:
     return np.any(binary_masks, axis=-1).astype(np.uint8)
 
 
-def scoring(img_data: np.array, normalize: bool, threshold: int) -> dict:
+def scoring(img_data: np.array, normalize: bool, threshold: float) -> dict:
     """
     Function to zscore hitmap if normlaise given
     else returns the raw values.
@@ -197,7 +198,7 @@ def scoring(img_data: np.array, normalize: bool, threshold: int) -> dict:
         imaging data
     normalize: bool
         to normalise or not
-    threshold: int
+    threshold: float
         threshold value
 
     Returns
@@ -206,11 +207,11 @@ def scoring(img_data: np.array, normalize: bool, threshold: int) -> dict:
         dict of scores and threshold value
     """
     if normalize:
-        return {"scores": normalization(img_data), "threshold": int(threshold)}
+        return {"scores": normalization(img_data), "threshold": threshold}
     return {"scores": img_data, "threshold": 0}
 
 
-def volume_hitcount_maps(img_data: np.array, threshold: int, normalize=True) -> dict:
+def volume_hitcount_maps(img_data: np.array, threshold: float, normalize=True) -> dict:
     """
     Function to create a binary coverage mask
     and a hitmap of voxels
@@ -219,7 +220,7 @@ def volume_hitcount_maps(img_data: np.array, threshold: int, normalize=True) -> 
     ----------
     img_data: np.array
         Array of image data
-    threshold: int
+    threshold: float
         value to threshold array at
 
     Returns
@@ -232,7 +233,7 @@ def volume_hitcount_maps(img_data: np.array, threshold: int, normalize=True) -> 
     return hitcount(comp_scores["scores"], comp_scores["threshold"])
 
 
-def surface_hitcount_maps(img_data: np.array, threshold: int, normalize=True) -> dict:
+def surface_hitcount_maps(img_data: np.array, threshold: float, normalize=True) -> dict:
     """
     Function to create a binary coverage mask
     and a hitmap of voxels
@@ -241,7 +242,7 @@ def surface_hitcount_maps(img_data: np.array, threshold: int, normalize=True) ->
     ----------
     img_data: np.array
         Array of image data
-    threshold: int
+    threshold: float
         value to threshold array at
 
     Returns
@@ -252,6 +253,67 @@ def surface_hitcount_maps(img_data: np.array, threshold: int, normalize=True) ->
 
     comp_scores = scoring(img_data, normalize, threshold)
     return np.sum(comp_scores["scores"] > comp_scores["threshold"], axis=0)
+
+
+def surface_threshold(threshold: float, normalize: bool) -> float:
+    """
+    Function to get the z score a surface hitmap
+    is thresholded at. Surfaces are z scored for
+    both hitmaps: the thresholded one counts
+    components above the threshold and the raw
+    one components above 0.
+
+    Parameters
+    ----------
+    threshold: float
+        threshold value given
+    normalize: bool
+        True for the thresholded hitmap,
+        False for the raw hitmap
+
+    Returns
+    -------
+    float: float
+        z score to threshold at
+    """
+    return threshold if normalize else 0
+
+
+def process_thresholds(threshold: object) -> list:
+    """
+    Function to process the grey and white
+    matter thresholds. Config files made when
+    there was one threshold have a single value.
+    That never changed the surface hitmaps, so it
+    is used as the white matter threshold.
+
+    Parameters
+    ----------
+    threshold: object
+        grey and white matter thresholds, a
+        single value, or None/False if not given
+
+    Returns
+    -------
+    list: list object
+        grey matter then white
+        matter threshold
+    """
+    if threshold is None or threshold is False or threshold == "":
+        return list(DEFAULT_THRESHOLDS)
+    if not isinstance(threshold, (list, tuple)):
+        threshold = [DEFAULT_THRESHOLDS[0], threshold]
+    try:
+        thresholds = [float(value) for value in threshold]
+    except (TypeError, ValueError):
+        thresholds = []
+    error_and_exit(
+        len(thresholds) == 2
+        and all(np.isfinite(value) and value >= 0 for value in thresholds),
+        "nfact_Qc threshold needs two numbers of 0 or above, grey matter then "
+        f"white matter (e.g. 1 2), not {threshold}",
+    )
+    return thresholds
 
 
 def get_data(data_type: str, img_path: str) -> np.ndarray:
@@ -283,7 +345,11 @@ def get_data(data_type: str, img_path: str) -> np.ndarray:
 
 
 def create_hitmaps(
-    img_type: str, img_data: np.ndarray, filename: str, threshold: int, img_to_load: str
+    img_type: str,
+    img_data: np.ndarray,
+    filename: str,
+    threshold: float,
+    img_to_load: str,
 ) -> None:
     """
     Wrapper to create hitmaps
@@ -296,7 +362,7 @@ def create_hitmaps(
         array of img data
     filename: str
         filename of imag
-    threshold: int
+    threshold: float
         threshold value
     img_to_load: str
         str of img to load
@@ -351,7 +417,7 @@ def cifti_volume_models(img: object) -> object:
 def create_cifti_hitmap(
     img_data: dict,
     filename: str,
-    threshold: int,
+    threshold: float,
     meta_data: object,
     normalize: bool = False,
 ) -> None:
@@ -364,7 +430,7 @@ def create_cifti_hitmap(
          str of path to img
      filename: str
          name of file.
-     threshold: int
+     threshold: float
          value to threshold
          components at
      meta_data: BrainModelAxis
@@ -382,8 +448,9 @@ def create_cifti_hitmap(
     """
     import nibabel as nb
 
-    left_hitmap = surface_hitcount_maps(img_data["L_surf"].T, normalize, threshold)
-    right_hitmap = surface_hitcount_maps(img_data["R_surf"].T, normalize, threshold)
+    zscore = surface_threshold(threshold, normalize)
+    left_hitmap = surface_hitcount_maps(img_data["L_surf"].T, zscore)
+    right_hitmap = surface_hitcount_maps(img_data["R_surf"].T, zscore)
     combined_data = np.concatenate(
         [left_hitmap[left_hitmap > 0], right_hitmap[right_hitmap > 0]]
     )[np.newaxis, :]
@@ -406,7 +473,7 @@ def create_cifti_hitmap(
 def create_gifti_hitmap(
     img_data: np.ndarray,
     filename: str,
-    threshold: int,
+    threshold: float,
     meta_data: object,
     normalize: bool = False,
 ) -> None:
@@ -420,7 +487,7 @@ def create_gifti_hitmap(
         str of path to img
     filename: str
         name of file.
-    threshold: int
+    threshold: float
         value to threshold
         components at
     meta_data: object
@@ -433,14 +500,14 @@ def create_gifti_hitmap(
     -------
     None
     """
-    hitmap = surface_hitcount_maps(img_data, normalize, threshold)
+    hitmap = surface_hitcount_maps(img_data, surface_threshold(threshold, normalize))
     save_gifti(filename, meta_data, hitmap)
 
 
 def create_nifti_hitmap(
     img_data: str,
     filename: str,
-    threshold: int,
+    threshold: float,
     meta_data: object,
     normalize: bool = False,
 ) -> None:
@@ -454,7 +521,7 @@ def create_nifti_hitmap(
         str of path to img
     filename: str
         name of file.
-    threshold: int
+    threshold: float
         value to threshold
         components at
     meta_data: object

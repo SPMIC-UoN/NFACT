@@ -33,7 +33,9 @@ def non_compulsory_arguments(additional_args: list = []) -> list:
 def get_compulsory_arguments(args):
     """
     Function to return non compulsory
-    arguments
+    arguments. The nfact_pp inputs are not
+    needed when nfact_pp is skipped or
+    when a filetree supplies them.
 
     Parameters
     ----------
@@ -42,22 +44,17 @@ def get_compulsory_arguments(args):
 
     Returns
     -------
-    None
-
+    list: list object
+        list of non compulsory
+        arguments
     """
     non_complusory_commands = [key for key in args["cluster"].keys()] + [
         "roi",
         "seedref",
         "target",
     ]
-    if args["input"]["pp_skip"]:
-        return non_compulsory_arguments(
-            non_complusory_commands.extend(["bpx_path", "warps"])
-        )
-    if args["pre_process"]["file_tree"]:
-        return non_compulsory_arguments(
-            non_complusory_commands.extend["bpx_path", "warps", "seed"]
-        )
+    if args["input"]["pp_skip"] or args["pre_process"]["file_tree"]:
+        non_complusory_commands.extend(["bpx_path", "warps", "seed"])
     return non_compulsory_arguments(non_complusory_commands)
 
 

@@ -164,6 +164,7 @@ def test_create_config_and_process_config_file() -> None:
         assert key_name in full_config
     assert full_config["global_input"]["folder_name"] == "nfact"
     assert full_config["nfact_decomp"]["algo"] == "NMF"
+    assert full_config["nfact_qc"]["threshold"] == [1, 2]
 
 
 def test_save_to_json(tmp_path: Path) -> None:

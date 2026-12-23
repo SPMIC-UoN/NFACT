@@ -15,7 +15,7 @@ Usage
     nfact [-h] [-l LIST_OF_SUBJECTS] [-s SEED [SEED ...]] [-o OUTDIR] 
     [-n FOLDER_NAME] [-c CONFIG] [-P] [-Q] [-D] [-O] [-w WARPS [WARPS ...]] 
     [-b BPX_PATH] [-r ROI [ROI ...]] [-f FILE_TREE] [-sr SEEDREF] [-t TARGET2] 
-    [-d DIM] [-a ALGO] [-rf ROI] [--threshold THRESHOLD]
+    [-d DIM] [-a ALGO] [-rf ROI] [--threshold GM WM]
 
 General Options:
   -h, --help 
@@ -67,7 +67,7 @@ nfact_decomp/nfact_dr inputs:
 
 nfact_Qc inputs:
   --threshold
-    Z score value to threshold hitmaps.
+    Two z scores to threshold the hitmaps at, grey matter then white matter. Default is 1 2
 
 
 Example Usage

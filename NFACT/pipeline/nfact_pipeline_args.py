@@ -1,5 +1,6 @@
 from NFACT.base.utils import colours, no_args
 from NFACT.base.base_args import algo_arg, cluster_args
+from NFACT.qc.nfactQc_args import DEFAULT_THRESHOLDS
 import argparse
 
 
@@ -214,8 +215,14 @@ def nfact_parser() -> dict:
     nfact_Qc_args.add_argument(
         "--threshold",
         dest="threshold",
-        default=2,
-        help="Z score value to threshold hitmaps.",
+        nargs=2,
+        type=float,
+        metavar=("GM", "WM"),
+        default=DEFAULT_THRESHOLDS,
+        help="""
+        Two z scores to threshold the hitmaps at, grey matter
+        then white matter. Default is 1 2.
+        """,
     )
 
     no_args(args)

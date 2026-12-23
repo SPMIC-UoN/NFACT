@@ -330,7 +330,8 @@ class TestCommandBuilder:
             "nfact_folder": "/out/nfact_decomp",
             "dim": "75",
             "algo": "NMF",
-            "threshold": "3",
+            "grey_threshold": "3",
+            "white_threshold": "2",
             "overwrite": True,
         }
         cmd = build_qc_command(state_dict)
@@ -344,8 +345,11 @@ class TestCommandBuilder:
             "NMF",
             "-t",
             "3",
+            "2",
             "-O",
         ]
+        default_state = {**state_dict, "grey_threshold": "1"}
+        assert "-t" not in build_qc_command(default_state)
 
     def test_build_dr_command(self) -> None:
         """
