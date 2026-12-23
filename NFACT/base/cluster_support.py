@@ -42,6 +42,7 @@ class Cluster_parameters:
         queues_avail = queues["stdout"] != "No"
         if not queues_avail:
             raise NoClusterQueuesException
+        self.cluster_queue()
         self.cluster_ram()
         self.cluster_time()
         if self.arg["cluster_qos"]:
@@ -63,6 +64,14 @@ class Cluster_parameters:
             [os.path.join(os.environ["FSLDIR"], "bin", "fsl_sub"), "--show_config"]
         )
 
+    def cluster_queue(self) -> None:
+        """
+        Method to assign no queue when it is the
+        string None, as nfact_config writes it
+        """
+        if str(self.arg["cluster_queue"]).lower() == "none":
+            self.arg["cluster_queue"] = None
+
     def cluster_ram(self):
         """Method to assign ram amount. Largely Reduant"""
         self.arg["cluster_ram"] = (
@@ -70,14 +79,9 @@ class Cluster_parameters:
         )
 
     def cluster_time(self):
-        """Method to assign cluster time"""
-        self.arg["cluster_time"] = (
-            self.arg["cluster_time"] if self.arg["cluster_time"] else "600"
-        )
-
-        self.arg["cluster_time"] = (
-            "160" if self.arg["gpu"] else self.arg["cluster_time"]
-        )
+        """Method to assign cluster time if none given"""
+        if not self.arg["cluster_time"]:
+            self.arg["cluster_time"] = "160" if self.arg["gpu"] else "600"
 
     def cluster_queue_check(self):
         """Method to assign cluster queue"""
@@ -90,7 +94,7 @@ class Cluster_parameters:
     def cluster_qos(self):
         """Method to assign cluster qos"""
         qos = self.arg["cluster_qos"]
-        self.arg["cluster_qos"] = f'--extra "--qos={qos}"'
+        self.arg["cluster_qos"] = f"--extra=--qos={qos}"
 
     def print_cluster_queues(self):
         """Method to print cluster queues"""
@@ -99,8 +103,7 @@ class Cluster_parameters:
             if not self.arg["cluster_queue"]
             else self.arg["cluster_queue"]
         )
-        is_queue_config = self.cluster_queue_check()
-        if not is_queue_config:
+        if self.arg["cluster_queue"] and not self.cluster_queue_check():
             print_string = (
                 print_string + " given but not configured. Queue may not work."
             )

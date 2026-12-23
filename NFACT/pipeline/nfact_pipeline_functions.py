@@ -50,6 +50,7 @@ def get_compulsory_arguments(args):
     """
     non_complusory_commands = [key for key in args["cluster"].keys()] + [
         "roi",
+        "rf_decomp",
         "seedref",
         "target",
     ]
@@ -259,7 +260,7 @@ def assign_nfact_dr(args: dict) -> None:
     args["nfact_dr"].update(args["cluster"])
 
 
-def roi_file(args: dict) -> None:
+def roi_file(args: dict, rf_decomp: str = None) -> None:
     """
     Function to assign roi in
     place for nfact_ecomp/nfact_dr
@@ -268,6 +269,11 @@ def roi_file(args: dict) -> None:
     ----------
     args: dict
         dict of command line arguments
+    rf_decomp: str
+        path to the ROI file given with
+        --rf_decomp. Used instead of the
+        roi_for_decomp.txt from nfact_pp.
+        Default is None
 
     Returns
     -------
@@ -283,6 +289,11 @@ def roi_file(args: dict) -> None:
         )
         args["nfact_decomp"]["roi"] = path
         args["nfact_dr"]["roi"] = path
+    if rf_decomp:
+        error_and_exit(
+            os.path.isfile(rf_decomp), f"--rf_decomp file {rf_decomp} does not exist"
+        )
+        args["nfact_decomp"]["roi"] = rf_decomp
     if args["nfact_decomp"]["roi"]:
         args["nfact_dr"]["roi"] = args["nfact_decomp"]["roi"]
 

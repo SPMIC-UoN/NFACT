@@ -9,6 +9,12 @@
 - nfact_decomp accepts iterations and n_cores as strings, which is how the nfact command line and nfact_config -C files give their defaults. NMF with SSO crashed with a TypeError on them
 - nfact passes --threshold (or the config file's nfact_qc threshold) to nfact_Qc. Before, any non-zero value was replaced by 2. An invalid threshold now stops nfact before any stage runs
 - nfact_Qc surface hitmaps (GIFTI, and the cortex of CIFTI) use the threshold given. Before, they were always thresholded at z > 1
+- nfact --cluster, --queue, --cluster_ram, --cluster_time and --cluster_qos on the command line reach nfact_pp and nfact_dr. Before, they were ignored without a warning and everything ran locally. nfact_decomp and nfact_Qc always run where nfact is started
+- nfact --rf_decomp is used as the ROI file for nfact_decomp and nfact_dr. Before, it was replaced by nfact_pp's roi_for_decomp.txt, and overwrote --roi if given after it. A file that does not exist stops nfact before any stage runs
+- --cluster_qos no longer makes every job submission fail. fsl_sub read the option as the command to run
+- Config files with the default "cluster_queue": "None" let fsl_sub choose the queue. Before, jobs were submitted to a queue called None
+- --cluster_time is used for GPU jobs. Before, it was always replaced by 160 minutes, which is now only the default
+- nfact_dr --cluster works with volume seeds and no ROI. It crashed with a TypeError
 
 ### Changes
 - nfact_Qc -t and nfact --threshold take two numbers, grey matter then white matter, e.g. --threshold 1 2 (the default). Decimals are allowed. By default white matter (z > 2) and cortical surface (z > 1) hitmaps are the same as before. Volume grey matter hitmaps (volume seeds, and the subcortex of CIFTI) are now thresholded at z > 1 instead of z > 2

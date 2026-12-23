@@ -13,9 +13,10 @@ Usage
 .. code-block:: text
 
     nfact [-h] [-l LIST_OF_SUBJECTS] [-s SEED [SEED ...]] [-o OUTDIR] 
-    [-n FOLDER_NAME] [-c CONFIG] [-P] [-Q] [-D] [-O] [-w WARPS [WARPS ...]] 
+    [-n FOLDER_NAME] [-c CONFIG] [-P] [-Q] [-D] [-O] [-C] 
+    [-cq CLUSTER_QUEUE] [-cr CLUSTER_RAM] [-ct CLUSTER_TIME] [-cqos CLUSTER_QOS] [-w WARPS [WARPS ...]] 
     [-b BPX_PATH] [-r ROI [ROI ...]] [-f FILE_TREE] [-sr SEEDREF] [-t TARGET2] 
-    [-d DIM] [-a ALGO] [-rf ROI] [--threshold GM WM]
+    [-d DIM] [-a ALGO] [-rf RF_DECOMP] [--threshold GM WM]
 
 General Options:
   -h, --help 
@@ -42,6 +43,18 @@ Pipeline inputs:
   -O, --overwrite 
     Overwirte existing file structure
 
+Cluster options (nfact_pp and nfact_dr are submitted to the cluster. nfact_decomp and nfact_Qc run where nfact is started):
+  -C, --cluster 
+    Use cluster enviornment
+  -cq, --queue 
+    Cluster queue to submit to. If not given fsl_sub chooses one
+  -cr, --cluster_ram 
+    Ram that job will take. Default is 60
+  -ct, --cluster_time 
+    Time in minutes that job will take. nfact will assign a time if none given
+  -cqos, --cluster_qos 
+    Set the qos for the cluster
+
 nfact_pp inputs:
   -w, --warps 
     Relative path to warps inside a subjects directory. Include a space between paths. Must be the same across subjects.
@@ -64,6 +77,7 @@ nfact_decomp/nfact_dr inputs:
   -rf, --rf_decomp 
     Absolute path to a text file containing the absolute path ROI(s) paths to restrict seeding to (e.g. medial wall masks). This is not needed if seeds are not surfaces. 
     If used nfact_pp then this is the roi_for_decomp.txt file in the nfact_pp directory. This option is not needed if the pipeline is being ran from nfact_pp onwards.
+    If given it is used instead of the roi_for_decomp.txt file in the nfact_pp directory.
 
 nfact_Qc inputs:
   --threshold

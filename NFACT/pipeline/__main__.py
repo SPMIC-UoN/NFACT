@@ -48,6 +48,7 @@ def nfact_pipeline_main() -> None:
         pipeline_args_check(args)
         global_arguments = get_nfact_arguments()
         global_arguments["global_input"] = args["input"]
+        global_arguments["cluster"] = args["cluster"]
         nfact_pp_args = build_module_arguments(
             global_arguments["nfact_pp"], args, "pre_process"
         )
@@ -76,7 +77,7 @@ def nfact_pipeline_main() -> None:
         compulsory_args_for_config(global_arguments)
 
     update_nfact_args(global_arguments)
-    roi_file(global_arguments)
+    roi_file(global_arguments, args.get("decomp", {}).get("rf_decomp"))
     print(f"{col['plum']}NFACT directory:{col['reset']} {nfact_pp_args['outdir']}")
     make_directory(nfact_pp_args["outdir"], ignore_errors=True)
     register_outdir(nfact_pp_args["outdir"])

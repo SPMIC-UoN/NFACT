@@ -119,9 +119,9 @@ def build_cluster_command(
         *seeds,
         "--id",
         str(sub_id),
-        "--roi",
-        *roi,
     ]
+    if roi:
+        command.extend(["--roi", *roi])
     if parallel:
         command.extend(["--parallel", str(parallel)])
     if normalise:

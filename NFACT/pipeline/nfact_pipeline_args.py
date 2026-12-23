@@ -197,7 +197,7 @@ def nfact_parser() -> dict:
     nfact_decomp_args.add_argument(
         "-rf",
         "--rf_decomp",
-        dest="roi",
+        dest="rf_decomp",
         default=False,
         help="""
         Absolute path to a text file containing the  

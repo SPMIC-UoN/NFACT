@@ -382,3 +382,8 @@ def test_submit_to_cluster_requests_gpu(monkeypatch: pytest.MonkeyPatch) -> None
     set_up_dual_regression.submit_to_cluster({**args, "algo": "ica"}, paths)
     assert submitted[0]["gpu"] is False
     assert "--gpu" not in submitted[0]["command"]
+
+    # Volume seeds have no ROI
+    submitted.clear()
+    set_up_dual_regression.submit_to_cluster({**args, "roi": False}, paths)
+    assert "--roi" not in submitted[0]["command"]
