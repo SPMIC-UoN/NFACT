@@ -3,8 +3,10 @@ Unit tests for NFACT dual regression module, NNLS solver, and pipeline integrati
 """
 
 from pathlib import Path
+import nibabel as nb
 import numpy as np
 import pytest
+from NFACT.base.imagehandling import save_grey_matter_components
 from NFACT.dual_reg.dual_regression.dual_regression_methods import (
     NNLS,
     ica_dual_regression,
@@ -22,7 +24,9 @@ from NFACT.dual_reg.nfact_dr_functions import (
     convert_volume_to_component_matrix,
     create_nfact_dr_folder_set_up,
     get_key_to_organise_list,
+    grey_components_from_files,
     get_subject_id,
+    order_grey_inputs,
     remove_medial_wall,
     reorder_file_inputs,
     reorder_lists_order,
@@ -402,3 +406,159 @@ def test_dual_regression_pipeline_end_to_end(
     assert (
         output_dir / "nfact_dr" / "ICA" / f"W_sub-01_dim{number_components}.nii.gz"
     ).exists()
+
+
+def seed_order_study(root: Path, seed_names: list) -> dict:
+    """
+    Function to make seeds of different sizes, with ROIs for
+    the surfaces, and their coordinates file.
+
+    Parameters
+    ----------
+    root: Path
+        folder to write to
+    seed_names: list
+        seed file names in order. Surfaces end in .gii
+
+    Returns
+    -------
+    dict: dictionary
+        seeds, rois, group averages folder and random components
+    """
+    seeds, rois, coords = [], [], []
+    for seed_index, name in enumerate(seed_names):
+        seed_path = root / name
+        size = seed_index + 3
+        if name.endswith(".gii"):
+            medial_wall = np.ones(12, dtype=np.float32)
+            medial_wall[seed_index : seed_index + 12 - size] = 0
+            mask = nb.GiftiImage(darrays=[nb.gifti.GiftiDataArray(medial_wall)])
+            roi_path = root / f"roi.{name}"
+            nb.save(mask, str(seed_path))
+            nb.save(mask, str(roi_path))
+            rois.append(str(roi_path))
+            voxels = [(vertex, 0, 0) for vertex in np.flatnonzero(medial_wall)]
+        else:
+            volume = np.zeros((20, 20, 20), dtype=np.uint8)
+            volume[seed_index, :size, 1] = 1
+            nb.save(nb.Nifti1Image(volume, np.eye(4)), str(seed_path))
+            voxels = np.argwhere(volume)
+        seeds.append(str(seed_path))
+        coords.extend([*voxel, seed_index, 0] for voxel in voxels)
+    np.savetxt(root / "coords_for_fdt_matrix2", np.array(coords), fmt="%d")
+    components = np.random.default_rng(0).gamma(1, 1, (len(coords), 4))
+    return {
+        "seeds": seeds,
+        "roi": rois,
+        "group_averages": str(root),
+        "components": components.astype(np.float32),
+    }
+
+
+SURFACES = ["100.L.white.32k_fs_LR.surf.gii", "100.R.white.32k_fs_LR.surf.gii"]
+SUBCORTEX = [
+    f"CIFTI_STRUCTURE_{name}.nii.gz"
+    for name in (
+        "ACCUMBENS_LEFT",
+        "ACCUMBENS_RIGHT",
+        "THALAMUS_LEFT",
+        "THALAMUS_RIGHT",
+        "DIENCEPHALON_VENTRAL_LEFT",
+        "DIENCEPHALON_VENTRAL_RIGHT",
+    )
+]
+
+
+@pytest.mark.parametrize(
+    "seed_names",
+    [
+        SURFACES,
+        SURFACES[::-1],
+        ["lh.white.surf.gii", "rh.white.surf.gii"],
+        SURFACES + SUBCORTEX,
+        SUBCORTEX,
+        ["thalamus.nii.gz", "caudate.nii.gz", "amygdala.nii.gz"],
+        ["thal.nii.gz", "L_thal.nii.gz", "thal_2.nii.gz", "R_thal.nii.gz"],
+        ["thalamus_seed_3mm.nii.gz"],
+        ["thal.L.nii.gz", "caud.L.nii.gz", "thal.R.nii.gz", "caud.R.nii.gz"],
+        SURFACES + ["thal.L.nii.gz", "thal.R.nii.gz"],
+        ["100.L.white.surf.gii", "100.L.hipp.surf.gii", "100.R.white.surf.gii"],
+    ],
+)
+def test_grey_components_reload_in_seed_order(tmp_path: Path, seed_names: list) -> None:
+    """
+    Function to test saved grey matter components load back into the same
+    rows, whatever order the seeds are in.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    seed_names: list
+        seed file names
+
+    Returns
+    -------
+    None
+    """
+    study = seed_order_study(tmp_path, seed_names)
+    output_dir = tmp_path / "decomp"
+    output_dir.mkdir()
+    save_grey_matter_components(
+        study["components"],
+        str(tmp_path),
+        study["seeds"],
+        "decomp",
+        4,
+        str(tmp_path / "coords_for_fdt_matrix2"),
+        study["roi"],
+        "G_NMF",
+    )
+    for grey_files in (
+        sorted(str(path) for path in output_dir.iterdir()),
+        sorted((str(path) for path in output_dir.iterdir()), reverse=True),
+    ):
+        reloaded = grey_components_from_files(
+            grey_files, study["seeds"], study["group_averages"], study["roi"]
+        )
+        np.testing.assert_array_equal(reloaded, study["components"])
+
+
+def test_order_grey_inputs_renamed_seeds(capsys: pytest.CaptureFixture) -> None:
+    """
+    Function to test components that do not match the seed names keep the
+    hemisphere then alphabetical order, with a warning.
+
+    Parameters
+    ----------
+    capsys: pytest.CaptureFixture
+        Pytest output capture fixture.
+
+    Returns
+    -------
+    None
+    """
+    grey_files = ["/out/G_NMF_dim4_b.nii.gz", "/out/G_NMF_dim4_a.nii.gz"]
+    ordered, medial_wall = order_grey_inputs(
+        grey_files, ["/new/one.nii.gz", "/new/two.nii.gz"], False
+    )
+    assert ordered == grey_files[::-1]
+    assert medial_wall is False
+    assert "Unable to match" in capsys.readouterr().out
+
+    # Volumes with a separate L or R used to be saved as left_seed and right_seed
+    ordered, _ = order_grey_inputs(
+        ["/out/G_NMF_dim4_right_seed.nii", "/out/G_NMF_dim4_left_seed.nii"],
+        ["/seeds/thal.L.nii.gz", "/seeds/thal.R.nii.gz"],
+        False,
+    )
+    assert "left_seed" in ordered[0]
+    assert "Unable to match" in capsys.readouterr().out
+
+    # A CIFTI holds every seed, so there is nothing to match
+    cifti = ["/out/G_NMF_dim4.dscalar.nii"]
+    rois = ["/roi/100.R.roi.gii", "/roi/100.L.roi.gii"]
+    ordered, medial_wall = order_grey_inputs(cifti, SURFACES + SUBCORTEX, rois)
+    assert ordered == cifti
+    assert medial_wall == rois[::-1]
+    assert capsys.readouterr().out == ""

@@ -5,6 +5,8 @@ Unit tests for NFACT top-level pipeline functions, config validation, and main c
 import json
 from pathlib import Path
 import pytest
+from NFACT.config.nfact_config_functions import create_config
+from NFACT.decomp.setup.arg_check import process_command_args
 from NFACT.pipeline import __main__ as pipeline_main_module
 from NFACT.pipeline.nfact_pipeline_functions import (
     assign_nfact_decomp,
@@ -52,9 +54,10 @@ def test_non_compulsory_arguments() -> None:
     assert "extra_flag_2" in extended_list
 
 
-def test_get_compulsory_arguments_and_latent_bug() -> None:
+def test_get_compulsory_arguments() -> None:
     """
-    Function to test get_compulsory_arguments assembly and surface latent list.extend bug.
+    Function to test which arguments are not compulsory by default,
+    with --pp_skip and with --file_tree.
 
     Parameters
     ----------
@@ -73,15 +76,20 @@ def test_get_compulsory_arguments_and_latent_bug() -> None:
     assert "cluster_time" in compulsory_list
     assert "roi" in compulsory_list
     assert "seedref" in compulsory_list
+    for nfact_pp_input in ("bpx_path", "warps", "seed"):
+        assert nfact_pp_input not in compulsory_list
 
-    # Test latent bug: pp_skip=True calls non_complusory_commands.extend(...) which returns None
-    pp_skip_args = {
-        "cluster": {"cluster_time": "100"},
-        "input": {"pp_skip": True},
-        "pre_process": {"file_tree": False},
-    }
-    with pytest.raises(TypeError):
-        get_compulsory_arguments(pp_skip_args)
+    for pp_skip, file_tree in ((True, False), (False, "hcp"), (True, "hcp")):
+        optional_arguments = get_compulsory_arguments(
+            {
+                "cluster": {"cluster_time": "100"},
+                "input": {"pp_skip": pp_skip},
+                "pre_process": {"file_tree": file_tree},
+            }
+        )
+        for argument in ("bpx_path", "warps", "seed", "cluster_time", "roi"):
+            assert argument in optional_arguments
+        assert "dim" not in optional_arguments
 
 
 def test_pipeline_args_check() -> None:
@@ -386,3 +394,354 @@ def test_nfact_pipeline_main_end_to_end_mocked(
     assert len(decomp_called) == 1
     assert len(qc_called) == 1
     assert len(dr_called) == 1
+
+
+def run_command_line_pipeline(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra_arguments: list
+) -> dict:
+    """
+    Function to run nfact from command line arguments with the stages mocked.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+    extra_arguments: list
+        Arguments to add to the subject list, outdir and dim.
+
+    Returns
+    -------
+    dict: dictionary
+        Arguments each stage that ran was called with.
+    """
+    subjects_file = tmp_path / "subjects.sublist"
+    subjects_file.write_text("/data/sub-01\n/data/sub-02\n")
+    (tmp_path / "nfact" / "nfact_pp").mkdir(parents=True)
+    command = ["nfact", "-l", str(subjects_file), "-o", str(tmp_path), "-d", "10"]
+    monkeypatch.setattr("sys.argv", command + extra_arguments)
+
+    stage_arguments = {}
+    for stage in ("nfact_pp", "nfact_decomp", "nfactQc", "nfact_dr"):
+        monkeypatch.setattr(
+            f"NFACT.pipeline.__main__.{stage}_main",
+            lambda args, stage=stage: stage_arguments.update({stage: args}),
+        )
+    with pytest.raises(SystemExit) as exit_pipeline:
+        pipeline_main_module.nfact_pipeline_main()
+    stage_arguments["exit_code"] = exit_pipeline.value.code
+    return stage_arguments
+
+
+def test_command_line_pp_skip(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """
+    Function to test nfact --pp_skip runs from the command line without nfact_pp inputs.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    stages = run_command_line_pipeline(tmp_path, monkeypatch, ["--pp_skip"])
+    assert stages["exit_code"] == 0
+    assert "nfact_pp" not in stages
+    assert stages["nfact_decomp"]["dim"] == "10"
+    assert stages["nfactQc"]["threshold"] == [1, 2]
+    assert stages["nfact_decomp"]["roi"] is False
+    assert stages["nfact_dr"]["n_cores"] is False
+
+
+def test_command_line_volume_seeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Function to test nfact runs from the command line with volume seeds and no ROI.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    nfact_pp_inputs = ["-s", "seed.nii.gz", "-w", "std2diff.nii.gz", "-b", "bedpostX"]
+    stages = run_command_line_pipeline(tmp_path, monkeypatch, nfact_pp_inputs)
+    assert stages["exit_code"] == 0
+    assert stages["nfact_pp"]["seed"] == ["seed.nii.gz"]
+    assert stages["nfact_decomp"]["roi"] is False
+
+
+def test_decomp_number_arguments_as_strings() -> None:
+    """
+    Function to test nfact_decomp takes the number defaults the pipeline and
+    config files give as strings.
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    None
+    """
+    decomp_args = {**create_config()["nfact_decomp"], "dim": "10", "algo": "nmf"}
+    processed_args = process_command_args(decomp_args)
+    assert processed_args["iterations"] == 20
+    assert processed_args["n_cores"] == 1
+    with pytest.raises(SystemExit) as exit_error:
+        process_command_args({**decomp_args, "n_cores": "many"})
+    assert exit_error.value.code == 1
+
+
+def test_command_line_file_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Function to test nfact --file_tree runs from the command line without seeds,
+    warps or bedpostX.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    stages = run_command_line_pipeline(tmp_path, monkeypatch, ["--file_tree", "hcp"])
+    assert stages["exit_code"] == 0
+    assert stages["nfact_pp"]["file_tree"] == "hcp"
+    # Probtrackx calls int() on n_cores
+    assert int(stages["nfact_pp"]["n_cores"]) == 0
+    expected_roi = str(tmp_path / "nfact" / "nfact_pp" / "roi_for_decomp.txt")
+    assert stages["nfact_decomp"]["roi"] == expected_roi
+
+
+def test_command_line_still_needs_pp_inputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Function to test nfact without seeds, a filetree or --pp_skip still errors.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    assert run_command_line_pipeline(tmp_path, monkeypatch, []) == {"exit_code": 1}
+
+
+def test_command_line_qc_threshold(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Function to test nfact --threshold reaches nfact_Qc.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    stages = run_command_line_pipeline(
+        tmp_path, monkeypatch, ["--pp_skip", "--threshold", "1.5", "3"]
+    )
+    assert stages["nfactQc"]["threshold"] == [1.5, 3]
+
+
+def test_command_line_bad_qc_threshold_stops_before_decomp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Function to test an unusable threshold errors before any stage runs.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    stages = run_command_line_pipeline(
+        tmp_path, monkeypatch, ["--pp_skip", "--threshold", "1", "nan"]
+    )
+    assert stages == {"exit_code": 1}
+
+
+def test_command_line_cluster_arguments(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Function to test nfact passes the cluster arguments on the
+    command line to nfact_pp and nfact_dr.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    nfact_pp_inputs = ["-s", "seed.nii.gz", "-w", "std2diff.nii.gz", "-b", "bedpostX"]
+    cluster_arguments = ["-C", "-cq", "gpuq", "-cr", "30", "-ct", "90", "-cqos", "fast"]
+    stages = run_command_line_pipeline(
+        tmp_path, monkeypatch, nfact_pp_inputs + cluster_arguments
+    )
+    assert stages["exit_code"] == 0
+    for stage in ("nfact_pp", "nfact_dr"):
+        assert stages[stage]["cluster"] is True
+        assert stages[stage]["cluster_queue"] == "gpuq"
+        assert stages[stage]["cluster_ram"] == "30"
+        assert stages[stage]["cluster_time"] == "90"
+        assert stages[stage]["cluster_qos"] == "fast"
+
+
+def test_command_line_no_cluster(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Function to test nfact runs locally, with no queue, when no
+    cluster arguments are given.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    stages = run_command_line_pipeline(tmp_path, monkeypatch, ["--pp_skip"])
+    assert stages["nfact_dr"]["cluster"] is False
+    assert stages["nfact_dr"]["cluster_queue"] is None
+
+
+@pytest.mark.parametrize(
+    "nfact_pp_inputs",
+    [
+        ["--pp_skip"],
+        ["--pp_skip", "-r", "medial_wall.gii"],
+        ["-f", "hcp"],
+        ["-s", "seed.gii", "-w", "warp.nii.gz", "-b", "bpx", "-r", "medial_wall.gii"],
+    ],
+)
+def test_command_line_rf_decomp(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, nfact_pp_inputs: list
+) -> None:
+    """
+    Function to test --rf_decomp is the ROI file nfact_decomp and nfact_dr use
+    and does not change the nfact_pp ROIs.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+    nfact_pp_inputs: list
+        nfact_pp arguments.
+
+    Returns
+    -------
+    None
+    """
+    roi_path = tmp_path / "my_rois.txt"
+    roi_path.write_text("/data/medial_wall.gii\n")
+    stages = run_command_line_pipeline(
+        tmp_path, monkeypatch, nfact_pp_inputs + ["-rf", str(roi_path)]
+    )
+    assert stages["exit_code"] == 0
+    assert stages["nfact_decomp"]["roi"] == str(roi_path)
+    assert stages["nfact_dr"]["roi"] == str(roi_path)
+    if "nfact_pp" in stages:
+        expected = ["medial_wall.gii"] if "-r" in nfact_pp_inputs else False
+        assert stages["nfact_pp"]["roi"] == expected
+
+
+def test_command_line_rf_decomp_missing_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """
+    Function to test a missing --rf_decomp file stops nfact
+    before any stage runs.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+
+    Returns
+    -------
+    None
+    """
+    stages = run_command_line_pipeline(
+        tmp_path, monkeypatch, ["-f", "hcp", "-rf", str(tmp_path / "missing.txt")]
+    )
+    assert stages == {"exit_code": 1}
+
+
+@pytest.mark.parametrize("gpu", [True, False])
+def test_command_line_gpu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gpu: bool
+) -> None:
+    """
+    Function to test nfact --gpu reaches every stage that can use a GPU.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+    gpu: bool
+        If --gpu is given.
+
+    Returns
+    -------
+    None
+    """
+    nfact_pp_inputs = ["-s", "seed.nii.gz", "-w", "std2diff.nii.gz", "-b", "bedpostX"]
+    stages = run_command_line_pipeline(
+        tmp_path, monkeypatch, nfact_pp_inputs + (["--gpu"] if gpu else [])
+    )
+    assert stages["exit_code"] == 0
+    for stage in ("nfact_pp", "nfact_decomp", "nfact_dr"):
+        assert stages[stage]["gpu"] is gpu

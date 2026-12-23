@@ -1,5 +1,33 @@
 # ChangeLog
 
+## 23/12/2026
+
+### Bug fixes
+- nfact --pp_skip and nfact --file_tree no longer crash with a TypeError when run from the command line. Neither needs --seed, --warps or --bpx
+- nfact run from the command line without --roi or --file_tree (e.g. volume seeds) no longer crashes with a KeyError
+- nfact run from the command line no longer crashes with a TypeError when nfact_pp starts tractography (n_cores was None)
+- nfact_decomp accepts iterations and n_cores as strings, which is how the nfact command line and nfact_config -C files give their defaults. NMF with SSO crashed with a TypeError on them
+- nfact passes --threshold (or the config file's nfact_qc threshold) to nfact_Qc. Before, any non-zero value was replaced by 2. An invalid threshold now stops nfact before any stage runs
+- nfact_Qc surface hitmaps (GIFTI, and the cortex of CIFTI) use the threshold given. Before, they were always thresholded at z > 1
+- nfact --cluster, --queue, --cluster_ram, --cluster_time and --cluster_qos on the command line reach nfact_pp and nfact_dr. Before, they were ignored without a warning and everything ran locally. nfact_decomp and nfact_Qc always run where nfact is started
+- nfact --rf_decomp is used as the ROI file for nfact_decomp and nfact_dr. Before, it was replaced by nfact_pp's roi_for_decomp.txt, and overwrote --roi if given after it. A file that does not exist stops nfact before any stage runs
+- --cluster_qos no longer makes every job submission fail. fsl_sub read the option as the command to run
+- Config files with the default "cluster_queue": "None" let fsl_sub choose the queue. Before, jobs were submitted to a queue called None
+- --cluster_time is used for GPU jobs. Before, it was always replaced by 160 minutes, which is now only the default
+- nfact_dr --cluster works with volume seeds and no ROI. It crashed with a TypeError
+- nfact_dr and nfact_config -t match each grey matter component file to its seed by name. Before, files were ordered by the hemisphere of the first seed and then alphabetically, so other seed orders (e.g. thalamus, caudate, amygdala, or the hcp_cifti seeds saved without --cifti) had some seeds read back as zeros, or crashed. CIFTI components and left and right surfaces on their own were not affected. Dual regression and thresholded maps made from affected runs need to be re-run
+- Seeds no longer share a name and overwrite each other. Any seed with a separate L or R in its file name (e.g. thal.L.nii.gz, caud.L.nii.gz) was called left_seed or right_seed, including volumes and second surfaces of a hemisphere. nfact_decomp and nfact_dr then saved one component file over another, and nfact_pp in surface mode put the wrong seed in seeds.txt (the left cortex in place of thal.L.nii.gz), so tractography run with these names needs to be re-run. Volumes now keep their file name, and surfaces of the same hemisphere keep theirs. One surface per hemisphere is still left_seed and right_seed, so HCP names are the same as before
+- nfact_pp in surface mode stops if different seeds or ROIs have the same file name in different folders. One silently overwrote the other
+- GUI: "Enable CUDA GPU acceleration" on the pipeline tab works. It sent -g, which nfact did not have, so nfact exited with an error
+
+### New Features
+- nfact -G, --gpu uses a GPU for nfact_pp, nfact_decomp and nfact_dr
+
+### Changes
+- nfact_Qc -t and nfact --threshold take two numbers, grey matter then white matter, e.g. --threshold 1 2 (the default). Decimals are allowed. By default white matter (z > 2) and cortical surface (z > 1) hitmaps are the same as before. Volume grey matter hitmaps (volume seeds, and the subcortex of CIFTI) are now thresholded at z > 1 instead of z > 2
+- Config files with a single nfact_qc threshold still run: it is used for white matter, with the default for grey matter
+- GUI: separate grey and white matter thresholds on the pipeline and nfact_Qc tabs
+
 ## 16/12/2026
 
 ### New Features

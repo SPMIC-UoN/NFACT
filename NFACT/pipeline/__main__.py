@@ -19,6 +19,7 @@ from NFACT.dual_reg.nfact_dr_args import nfact_dr_splash
 from NFACT.dual_reg.__main__ import nfact_dr_main
 from NFACT.qc.__main__ import nfactQc_main
 from NFACT.qc.nfactQc_args import nfact_Qc_splash
+from NFACT.qc.nfactQc_functions import process_thresholds
 import os
 
 
@@ -47,11 +48,16 @@ def nfact_pipeline_main() -> None:
         pipeline_args_check(args)
         global_arguments = get_nfact_arguments()
         global_arguments["global_input"] = args["input"]
+        global_arguments["cluster"] = args["cluster"]
         nfact_pp_args = build_module_arguments(
             global_arguments["nfact_pp"], args, "pre_process"
         )
-        nfact_pp_args["n_cores"] = None
+        nfact_pp_args["n_cores"] = False
+        # Defaults that get_nfact_arguments does not find, because these
+        # arguments are defined in shared functions. nfact_config adds them too
         global_arguments["nfact_decomp"]["algo"] = args["decomp"]["algo"]
+        global_arguments["nfact_decomp"]["roi"] = False
+        global_arguments["nfact_dr"]["n_cores"] = False
         nfact_decomp_args = build_module_arguments(
             global_arguments["nfact_decomp"], args, "decomp"
         )
@@ -71,7 +77,7 @@ def nfact_pipeline_main() -> None:
         compulsory_args_for_config(global_arguments)
 
     update_nfact_args(global_arguments)
-    roi_file(global_arguments)
+    roi_file(global_arguments, args.get("decomp", {}).get("rf_decomp"))
     print(f"{col['plum']}NFACT directory:{col['reset']} {nfact_pp_args['outdir']}")
     make_directory(nfact_pp_args["outdir"], ignore_errors=True)
     register_outdir(nfact_pp_args["outdir"])
@@ -81,6 +87,10 @@ def nfact_pipeline_main() -> None:
     nfact_pp_args = global_arguments["nfact_pp"]
     nfact_decomp_args = global_arguments["nfact_decomp"]
     nfact_dr_args = global_arguments["nfact_dr"]
+    nfact_qc_args = global_arguments["nfact_qc"]
+    # Checked here so a bad threshold does not fail after the decomposition
+    if not global_arguments["global_input"]["qc_skip"]:
+        nfact_qc_args["threshold"] = process_thresholds(nfact_qc_args.get("threshold"))
     # Create tmp directory and decomposition subject list
     error_and_exit(
         does_list_of_subjects_exist(nfact_pp_args["list_of_subjects"]),
@@ -120,9 +130,6 @@ def nfact_pipeline_main() -> None:
         nfact_qc_args["dim"] = nfact_decomp_args["dim"]
         nfact_qc_args["algo"] = nfact_decomp_args["algo"]
         nfact_qc_args["overwrite"] = False
-        nfact_qc_args["threshold"] = (
-            nfact_qc_args["threshold"] if not nfact_qc_args["threshold"] else 2
-        )
         print(f"{col['plum']}Running:{col['reset']} NFACT Qc")
         print("-" * 100)
         print(nfact_Qc_splash())

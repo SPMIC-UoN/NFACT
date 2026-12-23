@@ -1,5 +1,6 @@
 from NFACT.base.utils import colours, no_args
 from NFACT.base.base_args import algo_arg, cluster_args
+from NFACT.qc.nfactQc_args import DEFAULT_THRESHOLDS
 import argparse
 
 
@@ -114,6 +115,17 @@ def nfact_parser() -> dict:
         action="store_true",
         help="Overwirte existing file structure",
     )
+    input_args.add_argument(
+        "-G",
+        "--gpu",
+        dest="gpu",
+        default=False,
+        action="store_true",
+        help="""
+        Use a GPU for nfact_pp (probtrackx2_gpu), nfact_decomp and nfact_dr.
+        Use a config file to choose this for each stage.
+        """,
+    )
     cluster_options = cluster_args(args, col)
     nfact_pp_args = args.add_argument_group(
         f"{col['darker_pink']}nfact_pp inputs{col['reset']}"
@@ -196,7 +208,7 @@ def nfact_parser() -> dict:
     nfact_decomp_args.add_argument(
         "-rf",
         "--rf_decomp",
-        dest="roi",
+        dest="rf_decomp",
         default=False,
         help="""
         Absolute path to a text file containing the  
@@ -214,8 +226,14 @@ def nfact_parser() -> dict:
     nfact_Qc_args.add_argument(
         "--threshold",
         dest="threshold",
-        default=2,
-        help="Z score value to threshold hitmaps.",
+        nargs=2,
+        type=float,
+        metavar=("GM", "WM"),
+        default=DEFAULT_THRESHOLDS,
+        help="""
+        Two z scores to threshold the hitmaps at, grey matter
+        then white matter. Default is 1 2.
+        """,
     )
 
     no_args(args)

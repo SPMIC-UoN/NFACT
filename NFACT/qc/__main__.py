@@ -7,6 +7,7 @@ from NFACT.qc.nfactQc_functions import (
     create_hitmaps,
     get_data,
     get_img_name,
+    process_thresholds,
 )
 from NFACT.base.setup import check_arguments, check_algo, process_dim
 from NFACT.base.utils import error_and_exit, colours
@@ -46,6 +47,7 @@ def nfactQc_main(args: dict = None) -> None:
 
     args["algo"] = check_algo(args["algo"]).upper()
     args["dim"] = process_dim(args["dim"])
+    grey_threshold, white_threshold = process_thresholds(args["threshold"])
     nfactQc_directory = os.path.join(args["nfact_folder"], "nfactQc")
     register_outdir(nfactQc_directory)
     images = get_images(args["nfact_folder"], args["dim"], args["algo"])
@@ -58,6 +60,10 @@ def nfactQc_main(args: dict = None) -> None:
         )
 
     print(f"{col['plum']}nfactQC directory:{col['reset']} {nfactQc_directory}\n")
+    print(
+        f"{col['plum']}Z score threshold:{col['reset']} "
+        f"grey matter {grey_threshold:g}, white matter {white_threshold:g}\n"
+    )
     nfactQc_dir(nfactQc_directory, args["overwrite"])
     check_Qc_dir(nfactQc_directory, white_name)
     print(f"{col['pink']}QC:{col['reset']} WM")
@@ -67,7 +73,7 @@ def nfactQc_main(args: dict = None) -> None:
         img_type,
         w_data,
         os.path.join(nfactQc_directory, white_name),
-        args["threshold"],
+        white_threshold,
         images["white_image"][0],
     )
 
@@ -80,7 +86,7 @@ def nfactQc_main(args: dict = None) -> None:
             img_type,
             grey_data,
             os.path.join(nfactQc_directory, grey_name),
-            args["threshold"],
+            grey_threshold,
             grey_img,
         )
 

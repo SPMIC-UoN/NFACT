@@ -306,68 +306,123 @@ def save_grey_matter_gifit(
     )
 
 
-def rename_seed(seeds: list) -> list:
+def short_seed_name(seed: str) -> str:
     """
-    Function to renmae seed. Either
-    will rename it as left_seed or
-    right_seed. Or removes unecessary extensions
+    Function to name a seed. Surfaces with
+    L or R in the name are left_seed or
+    right_seed. Other seeds, and all volumes,
+    keep their name.
 
     Parameters
     ----------
-    seed: list
+    seed: str
+        path to seed
+
+    Returns
+    -------
+    str: string
+        name of seed
+    """
+    seed_file = os.path.basename(seed)
+    if ".nii" not in seed_file:
+        for side, side_name in (("L", "left_seed"), ("R", "right_seed")):
+            if side in seed_file.split("."):
+                return side_name
+    return full_seed_name(seed)
+
+
+def full_seed_name(seed: str) -> str:
+    """
+    Function to name a seed by its file
+    name, without the surface extensions.
+
+    Parameters
+    ----------
+    seed: str
+        path to seed
+
+    Returns
+    -------
+    str: string
+        name of seed
+    """
+    return re.sub(r".gii|.surf", "", os.path.basename(seed))
+
+
+def rename_seed(seeds: list) -> list:
+    """
+    Function to rename seeds. Surfaces
+    are renamed as left_seed or right_seed.
+    Other seeds have unecessary extensions
+    removed.
+
+    Names are unique, so that seeds do not
+    overwrite each other. Seeds that would share
+    a name (e.g. two left surfaces) keep their
+    file name, and seeds with the same file name
+    are numbered.
+
+    Parameters
+    ----------
+    seeds: list
         list of seed names
 
     Returns
     -------
-    seed: list
+    list: list object
         list of processed seed names.
     """
-
-    return [
-        (
-            "left_seed"
-            if "L" in (seed_extension := os.path.basename(seed).split("."))
-            else "right_seed"
-            if "R" in seed_extension
-            else re.sub(r".gii|.surf", "", os.path.basename(seed))
+    short_names = [short_seed_name(seed) for seed in seeds]
+    names = []
+    for seed, short_name in zip(seeds, short_names):
+        name = (
+            short_name if short_names.count(short_name) == 1 else full_seed_name(seed)
         )
-        for seed in seeds
-        if (seed_extension := seed.split("."))
-    ]
+        stem, extension = re.fullmatch(r"(.*?)(\.nii(?:\.gz)?)?", name).groups()
+        number = 1
+        while name in names or (number > 1 and name in short_names):
+            number += 1
+            name = f"{stem}_{number}{extension or ''}"
+        names.append(name)
+    return names
 
 
-def name_seed(seed: str, nfact_path: str, directory: str, prefix: str, dim: int) -> str:
+def component_file_paths(
+    seeds: list, nfact_path: str, directory: str, prefix: str, dim: int
+) -> list:
     """
-    Function to return file path of seed.
-    Correctly names seed
+    Function to return the file path each seed's
+    grey matter component is saved to.
+    GIFTI extensions are added on saving.
 
     Parameters
     -----------
-    seed: str
-        name of seed
+    seeds: list
+        list of seeds
     nfact_path: str
         path to nfact directory
     directory: str
         path to directory to save
         file
-    prefix:
-        prefix of seed
+    prefix: str
+        prefix of file
     dim: int
         number of dimensions from
         decomp
 
     Returns
     -------
-    str: string
-        renamed seed
+    list: list object
+        paths to save components to
     """
-    seed_name = rename_seed([seed])[0]
-    file_name = f"{prefix}_dim{dim}_{seed_name}"
-    return os.path.join(
-        nfact_path,
-        directory,
-        file_name,
-    )
+    return [
+        os.path.join(
+            nfact_path,
+            directory,
+            re.sub(r"_gii|_nii|_gz", "", f"{prefix}_dim{dim}_{seed_name}"),
+        )
+        for seed_name in rename_seed(seeds)
+    ]
 
 
 def save_grey_matter_components(
@@ -425,13 +480,11 @@ def save_grey_matter_components(
             col = colours()
             nprint(f"{col['red']} Unable to save as Cifti due to: {e}")
             nprint(f"Saving as gii/nii.gz files{col['reset']}")
-    for idx, seed in enumerate(seeds):
+    file_names = component_file_paths(seeds, nfact_path, directory, prefix, dim)
+    for idx, (seed, file_name) in enumerate(zip(seeds, file_names)):
         save_type = imaging_type(seed)
         mask_to_get_seed = seeds_id == idx
         grey_matter_seed = grey_matter_components[mask_to_get_seed, :]
-        file_name = re.sub(
-            r"_gii|_nii", "", name_seed(seed, nfact_path, directory, prefix, dim)
-        ).replace("_gz", "")
         if save_type == "gifti":
             save_grey_matter_gifit(grey_matter_seed, file_name, seed, roi[idx])
         elif save_type == "nifti":

@@ -44,6 +44,7 @@ from NFACT.gui.widgets.form_fields import (
     MultiPathField,
 )
 from NFACT.gui.widgets.log_console import LogConsole
+from NFACT.pipeline.nfact_pipeline_args import nfact_args
 
 
 @pytest.fixture
@@ -203,6 +204,53 @@ class TestCommandBuilder:
         assert "-rf" in cmd
         assert "/path/roi_for_decomp.txt" in cmd
 
+    @pytest.mark.parametrize("pp_skip", [True, False])
+    def test_build_pipeline_command_is_accepted(
+        self, monkeypatch: pytest.MonkeyPatch, pp_skip: bool
+    ) -> None:
+        """
+        Verify nfact accepts the command built with every option set.
+
+        Parameters
+        ----------
+        monkeypatch: pytest.MonkeyPatch
+            Pytest monkeypatch fixture.
+        pp_skip: bool
+            If nfact_pp is skipped.
+
+        Returns
+        -------
+        None
+        """
+        state_dict = {
+            "list_of_subjects": "/path/sub.txt",
+            "outdir": "/path/out",
+            "folder_name": "my_study",
+            "pp_skip": pp_skip,
+            "dim": "50",
+            "algo": "NMF",
+            "seed": "/seed1.nii.gz /seed2.nii.gz",
+            "warps": "/w1 /w2",
+            "bpx_path": "diff.bedpostX",
+            "roi": "/roi1.shape.gii",
+            "rf_decomp": "/path/roi_for_decomp.txt",
+            "grey_threshold": "1.5",
+            "white_threshold": "3",
+            "gpu": True,
+            "cluster": True,
+            "cluster_queue": "short",
+            "cluster_ram": "30",
+            "cluster_time": "90",
+            "cluster_qos": "fast",
+            "overwrite": True,
+        }
+        monkeypatch.setattr("sys.argv", build_pipeline_command(state_dict))
+        arguments = nfact_args()
+        assert arguments["input"]["gpu"] is True
+        assert arguments["input"]["pp_skip"] is pp_skip
+        assert arguments["cluster"]["cluster_queue"] == "short"
+        assert arguments["qc"]["threshold"] == [1.5, 3]
+
     def test_build_pipeline_command_config_mode(self) -> None:
         """
         Verify config-only pipeline command mode.
@@ -330,7 +378,8 @@ class TestCommandBuilder:
             "nfact_folder": "/out/nfact_decomp",
             "dim": "75",
             "algo": "NMF",
-            "threshold": "3",
+            "grey_threshold": "3",
+            "white_threshold": "2",
             "overwrite": True,
         }
         cmd = build_qc_command(state_dict)
@@ -344,8 +393,11 @@ class TestCommandBuilder:
             "NMF",
             "-t",
             "3",
+            "2",
             "-O",
         ]
+        default_state = {**state_dict, "grey_threshold": "1"}
+        assert "-t" not in build_qc_command(default_state)
 
     def test_build_dr_command(self) -> None:
         """

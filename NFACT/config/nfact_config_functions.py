@@ -1,6 +1,7 @@
 from NFACT.base.utils import colours, error_and_exit, no_args
 from NFACT.base.filesystem import write_to_file
 from NFACT.base.config import get_nfact_arguments, process_dictionary_arguments
+from NFACT.qc.nfactQc_args import DEFAULT_THRESHOLDS
 import inspect
 import json
 import os
@@ -371,6 +372,7 @@ def create_config() -> dict:
     """
     arguments = get_nfact_arguments()
     arguments = process_dictionary_arguments(arguments)
+    arguments["nfact_qc"]["threshold"] = list(DEFAULT_THRESHOLDS)
     return process_config_file(arguments)
 
 

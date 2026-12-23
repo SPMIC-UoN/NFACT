@@ -122,7 +122,7 @@ def test_cluster_parameters_processing(
     processed_cpu = Cluster_parameters(arguments_cpu).process_parameters()
     assert processed_cpu["cluster_ram"] == "60"
     assert processed_cpu["cluster_time"] == "600"
-    assert processed_cpu["cluster_qos"] == '--extra "--qos=normal"'
+    assert processed_cpu["cluster_qos"] == "--extra=--qos=normal"
 
     arguments_gpu = {
         "cluster_ram": "40",
@@ -134,6 +134,17 @@ def test_cluster_parameters_processing(
     processed_gpu = Cluster_parameters(arguments_gpu).process_parameters()
     assert processed_gpu["cluster_ram"] == "40"
     assert processed_gpu["cluster_time"] == "160"
+
+    arguments_from_config = {
+        "cluster_ram": "60",
+        "cluster_time": "300",
+        "cluster_qos": False,
+        "cluster_queue": "None",
+        "gpu": True,
+    }
+    processed_config = Cluster_parameters(arguments_from_config).process_parameters()
+    assert processed_config["cluster_time"] == "300"
+    assert processed_config["cluster_queue"] is None
 
     def mock_run_fsl_sub_no_queues(command: list) -> dict:
         """

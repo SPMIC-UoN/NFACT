@@ -14,6 +14,7 @@ from NFACT.gui.widgets.path_fields import (
     MultiPathField,
 )
 from NFACT.gui.widgets.toggle_switch import create_toggle
+from NFACT.qc.nfactQc_args import DEFAULT_THRESHOLDS
 
 
 def build_pipeline_setup_card(tab_instance: Any) -> Card:
@@ -296,7 +297,7 @@ def build_pipeline_decomp_card(tab_instance: Any) -> Card:
         text="Enable CUDA GPU acceleration",
         variable=gpu_var,
         flag="-G",
-        tooltip_text="Run decomposition and DR with CuPy CUDA GPU acceleration.",
+        tooltip_text="Use a GPU for tractography (probtrackx2_gpu), decomposition and dual regression.",
         theme_manager=tab_instance.theme_manager,
     )
     gpu_toggle.grid(row=1, column=0, sticky="w", pady=(2, 6))
@@ -342,22 +343,25 @@ def build_pipeline_qc_card(tab_instance: Any) -> Card:
     thresh_row = ttk.Frame(card.content_frame, style="Surface.TFrame")
     thresh_row.grid(row=0, column=0, sticky="w", pady=2)
 
-    thresh_var = tab_instance.create_string_var("threshold", "2")
-    thresh_label = FieldLabel(
-        thresh_row,
-        text="Z-score threshold",
-        flag="--threshold",
-        tooltip_text="Z-score threshold value applied when calculating binary hitmaps (default: 2).",
-    )
-    thresh_label.pack(side="left", padx=(0, 8))
-    thresh_spin = ttk.Spinbox(
-        thresh_row,
-        from_=0,
-        to=20,
-        textvariable=thresh_var,
-        width=8,
-        style="TSpinbox",
-    )
-    thresh_spin.pack(side="left")
+    for name, matter, default in (
+        ("grey_threshold", "Grey", DEFAULT_THRESHOLDS[0]),
+        ("white_threshold", "White", DEFAULT_THRESHOLDS[1]),
+    ):
+        thresh_label = FieldLabel(
+            thresh_row,
+            text=f"{matter} matter z-score threshold",
+            flag="--threshold",
+            tooltip_text=f"Z-score threshold for the {matter.lower()} matter hitmaps (default: {default}).",
+        )
+        thresh_label.pack(side="left", padx=(0, 8))
+        thresh_spin = ttk.Spinbox(
+            thresh_row,
+            from_=0,
+            to=20,
+            textvariable=tab_instance.create_string_var(name, str(default)),
+            width=8,
+            style="TSpinbox",
+        )
+        thresh_spin.pack(side="left", padx=(0, 16))
 
     return card

@@ -10,6 +10,7 @@ from NFACT.base.imagehandling import (
     add_nifti,
     check_files_are_imaging_files,
     cifit_medial_wall,
+    component_file_paths,
     create_dscalar,
     create_surface_brain_masks,
     get_cifti_data,
@@ -18,7 +19,6 @@ from NFACT.base.imagehandling import (
     get_volume_data,
     imaging_type,
     mat2vol,
-    name_seed,
     rename_seed,
     save_cifti,
     save_grey_matter_components,
@@ -490,10 +490,49 @@ def test_rename_and_name_seed(tmp_path: Path) -> None:
     )
     assert renamed_seeds == ["left_seed", "right_seed", "subcort.nii.gz"]
 
-    generated_seed_path = name_seed(
-        "/path/L.surf.gii", str(tmp_path), "components/NMF", "G", 50
+    generated_seed_path = component_file_paths(
+        ["/path/L.surf.gii"], str(tmp_path / "study_nii"), "components/NMF", "G", 50
     )
-    assert "G_dim50_left_seed" in generated_seed_path
+    assert generated_seed_path == [
+        str(tmp_path / "study_nii" / "components/NMF" / "G_dim50_left_seed")
+    ]
+
+
+@pytest.mark.parametrize(
+    "seeds, expected",
+    [
+        (
+            ["100.L.white.surf.gii", "100.R.white.surf.gii", "thal.L.nii.gz"],
+            ["left_seed", "right_seed", "thal.L.nii.gz"],
+        ),
+        (["thal.L.nii.gz", "caud.L.nii.gz"], ["thal.L.nii.gz", "caud.L.nii.gz"]),
+        (
+            ["100.L.white.surf.gii", "100.L.hipp.surf.gii", "100.R.white.surf.gii"],
+            ["100.L.white", "100.L.hipp", "right_seed"],
+        ),
+        (
+            ["one/seed.nii.gz", "two/seed.nii.gz", "seed_2.nii.gz"],
+            ["seed.nii.gz", "seed_3.nii.gz", "seed_2.nii.gz"],
+        ),
+    ],
+)
+def test_rename_seed_names_are_unique(seeds: list, expected: list) -> None:
+    """
+    Function to test seeds never share a name, as they would overwrite
+    each other when saved.
+
+    Parameters
+    ----------
+    seeds: list
+        seed paths
+    expected: list
+        expected names
+
+    Returns
+    -------
+    None
+    """
+    assert rename_seed(seeds) == expected
 
 
 def test_cifti_operations_and_helpers(

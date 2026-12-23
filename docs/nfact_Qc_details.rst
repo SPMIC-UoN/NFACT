@@ -29,7 +29,7 @@ Usage
 
 .. code-block:: text
     
-    nfact_Qc [-h] [-n NFACT_FOLDER] [-d DIM] [-a ALGO] [-t THRESHOLD] [-O]
+    nfact_Qc [-h] [-n NFACT_FOLDER] [-d DIM] [-a ALGO] [-t GM WM] [-O]
 
 NFACT QC options:
   -h, --help 
@@ -41,7 +41,8 @@ NFACT QC options:
   -a, --algo 
     REQUIRED: Which algorithm to run qulatiy control on. Options are: NMF (default), or ICA.
   -t, --threshold 
-    Threshold value for z scoring the number of times a component comes up in a voxel in the image. 
-    Values below this z score are treated as noise and discarded in the non raw image.
+    Two z scores to threshold the hitmaps at, grey matter then white matter. Default is 1 2.
+    Component values below this z score are treated as noise and discarded in the threshold images.
+    The grey matter threshold is used for surface, volume and CIFTI (including subcortical) seeds.
   -O, --overwrite 
     Overwite previous QC

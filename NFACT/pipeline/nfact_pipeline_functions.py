@@ -27,13 +27,16 @@ def non_compulsory_arguments(additional_args: list = []) -> list:
         "file_tree",
         "overwrite",
         "qc_skip",
+        "gpu",
     ] + additional_args
 
 
 def get_compulsory_arguments(args):
     """
     Function to return non compulsory
-    arguments
+    arguments. The nfact_pp inputs are not
+    needed when nfact_pp is skipped or
+    when a filetree supplies them.
 
     Parameters
     ----------
@@ -42,22 +45,18 @@ def get_compulsory_arguments(args):
 
     Returns
     -------
-    None
-
+    list: list object
+        list of non compulsory
+        arguments
     """
     non_complusory_commands = [key for key in args["cluster"].keys()] + [
         "roi",
+        "rf_decomp",
         "seedref",
         "target",
     ]
-    if args["input"]["pp_skip"]:
-        return non_compulsory_arguments(
-            non_complusory_commands.extend(["bpx_path", "warps"])
-        )
-    if args["pre_process"]["file_tree"]:
-        return non_compulsory_arguments(
-            non_complusory_commands.extend["bpx_path", "warps", "seed"]
-        )
+    if args["input"]["pp_skip"] or args["pre_process"]["file_tree"]:
+        non_complusory_commands.extend(["bpx_path", "warps", "seed"])
     return non_compulsory_arguments(non_complusory_commands)
 
 
@@ -262,7 +261,7 @@ def assign_nfact_dr(args: dict) -> None:
     args["nfact_dr"].update(args["cluster"])
 
 
-def roi_file(args: dict) -> None:
+def roi_file(args: dict, rf_decomp: str = None) -> None:
     """
     Function to assign roi in
     place for nfact_ecomp/nfact_dr
@@ -271,6 +270,11 @@ def roi_file(args: dict) -> None:
     ----------
     args: dict
         dict of command line arguments
+    rf_decomp: str
+        path to the ROI file given with
+        --rf_decomp. Used instead of the
+        roi_for_decomp.txt from nfact_pp.
+        Default is None
 
     Returns
     -------
@@ -286,6 +290,11 @@ def roi_file(args: dict) -> None:
         )
         args["nfact_decomp"]["roi"] = path
         args["nfact_dr"]["roi"] = path
+    if rf_decomp:
+        error_and_exit(
+            os.path.isfile(rf_decomp), f"--rf_decomp file {rf_decomp} does not exist"
+        )
+        args["nfact_decomp"]["roi"] = rf_decomp
     if args["nfact_decomp"]["roi"]:
         args["nfact_dr"]["roi"] = args["nfact_decomp"]["roi"]
 
