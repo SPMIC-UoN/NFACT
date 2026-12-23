@@ -26,6 +26,7 @@ from NFACT.preprocess.img_processing import (
 from NFACT.base.utils import colours, error_and_exit
 from NFACT.base.setup import check_seeds_surfaces
 from NFACT.base.imagehandling import rename_seed
+import filecmp
 import os
 import shutil
 
@@ -81,6 +82,34 @@ def move_seeds(nfactpp_diretory: str, seed: list, roi: list) -> None:
                 roi_location,
                 os.path.join(nfactpp_diretory, "files", os.path.basename(roi_location)),
             )
+
+
+def check_same_file_names(files: list, name: str) -> None:
+    """
+    Function to check that different files do not
+    have the same file name. They are copied into one
+    folder, so one would overwrite the other.
+
+    Parameters
+    ----------
+    files: list
+        list of file paths
+    name: str
+        what the files are. Used in the error
+
+    Returns
+    -------
+    None
+    """
+    first_paths = {}
+    for file_path in files:
+        first_path = first_paths.setdefault(os.path.basename(file_path), file_path)
+        error_and_exit(
+            first_path == file_path
+            or filecmp.cmp(first_path, file_path, shallow=False),
+            f"Different {name} have the same file name and would overwrite each "
+            f"other: {first_path} and {file_path}. Please rename one",
+        )
 
 
 def setup_subject_directory(
@@ -152,10 +181,10 @@ def process_surface(nfactpp_diretory: str, seed: list, roi: list) -> str:
                 f"{col['pink']}Adding additional seed:{col['reset']} {os.path.basename(seed[img])}"
             )
     surf_mode_seeds = [
-        os.path.join(nfactpp_diretory, "files", f"{seed}_surf.asc")
-        if ".nii" not in seed
-        else os.path.join(nfactpp_diretory, "files", seed)
-        for seed in seed_names
+        os.path.join(nfactpp_diretory, "files", f"{seed_name}_surf.asc")
+        if ".nii" not in seed_path
+        else os.path.join(nfactpp_diretory, "files", os.path.basename(seed_path))
+        for seed_path, seed_name in zip(seed, seed_names)
     ]
     return "\n".join(surf_mode_seeds)
 
@@ -312,6 +341,9 @@ def process_subject(sub: str, arg: dict, col: dict) -> list:
     get_file(arg["warps"], sub)
     nfactpp_diretory = os.path.join(arg["outdir"], "nfact_pp", sub_id)
     roi = get_file(arg["roi"], sub, arg["absolute"]) if arg["surface"] else False
+    if arg["surface"]:
+        check_same_file_names(seed, "seeds")
+        check_same_file_names(roi, "ROIs")
     setup_subject_directory(nfactpp_diretory, seed, roi, sub, arg, col)
     seed = change_file_path_to_nfactpp(nfactpp_diretory, seed)
     create_files_for_decomp(nfactpp_diretory, seed, roi)

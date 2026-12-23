@@ -16,6 +16,8 @@
 - --cluster_time is used for GPU jobs. Before, it was always replaced by 160 minutes, which is now only the default
 - nfact_dr --cluster works with volume seeds and no ROI. It crashed with a TypeError
 - nfact_dr and nfact_config -t match each grey matter component file to its seed by name. Before, files were ordered by the hemisphere of the first seed and then alphabetically, so other seed orders (e.g. thalamus, caudate, amygdala, or the hcp_cifti seeds saved without --cifti) had some seeds read back as zeros, or crashed. CIFTI components and left and right surfaces on their own were not affected. Dual regression and thresholded maps made from affected runs need to be re-run
+- Seeds no longer share a name and overwrite each other. Any seed with a separate L or R in its file name (e.g. thal.L.nii.gz, caud.L.nii.gz) was called left_seed or right_seed, including volumes and second surfaces of a hemisphere. nfact_decomp and nfact_dr then saved one component file over another, and nfact_pp in surface mode put the wrong seed in seeds.txt (the left cortex in place of thal.L.nii.gz), so tractography run with these names needs to be re-run. Volumes now keep their file name, and surfaces of the same hemisphere keep theirs. One surface per hemisphere is still left_seed and right_seed, so HCP names are the same as before
+- nfact_pp in surface mode stops if different seeds or ROIs have the same file name in different folders. One silently overwrote the other
 - GUI: "Enable CUDA GPU acceleration" on the pipeline tab works. It sent -g, which nfact did not have, so nfact exited with an error
 
 ### New Features

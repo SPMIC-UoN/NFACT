@@ -480,6 +480,9 @@ SUBCORTEX = [
         ["thalamus.nii.gz", "caudate.nii.gz", "amygdala.nii.gz"],
         ["thal.nii.gz", "L_thal.nii.gz", "thal_2.nii.gz", "R_thal.nii.gz"],
         ["thalamus_seed_3mm.nii.gz"],
+        ["thal.L.nii.gz", "caud.L.nii.gz", "thal.R.nii.gz", "caud.R.nii.gz"],
+        SURFACES + ["thal.L.nii.gz", "thal.R.nii.gz"],
+        ["100.L.white.surf.gii", "100.L.hipp.surf.gii", "100.R.white.surf.gii"],
     ],
 )
 def test_grey_components_reload_in_seed_order(tmp_path: Path, seed_names: list) -> None:
@@ -541,6 +544,15 @@ def test_order_grey_inputs_renamed_seeds(capsys: pytest.CaptureFixture) -> None:
     )
     assert ordered == grey_files[::-1]
     assert medial_wall is False
+    assert "Unable to match" in capsys.readouterr().out
+
+    # Volumes with a separate L or R used to be saved as left_seed and right_seed
+    ordered, _ = order_grey_inputs(
+        ["/out/G_NMF_dim4_right_seed.nii", "/out/G_NMF_dim4_left_seed.nii"],
+        ["/seeds/thal.L.nii.gz", "/seeds/thal.R.nii.gz"],
+        False,
+    )
+    assert "left_seed" in ordered[0]
     assert "Unable to match" in capsys.readouterr().out
 
     # A CIFTI holds every seed, so there is nothing to match

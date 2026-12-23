@@ -1,5 +1,5 @@
 from NFACT.base.imagehandling import (
-    component_file_path,
+    component_file_paths,
     save_grey_matter_components,
     save_white_matter,
     imaging_type,
@@ -189,9 +189,8 @@ def match_files_to_seeds(grey_files: list, seeds: list) -> list:
         for file_path in grey_files
     }
     ordered_files = []
-    for seed in seeds:
-        saved_name = component_file_path(seed, "", "", "G", 0).split("_dim0_", 1)[1]
-        saved_name = re.sub(extension, "", saved_name)
+    for saved_path in component_file_paths(seeds, "", "", "G", 0):
+        saved_name = re.sub(extension, "", saved_path.split("_dim0_", 1)[1])
         ordered_files.extend(
             file_path
             for file_path, file_name in file_names.items()
