@@ -15,6 +15,11 @@
 - Config files with the default "cluster_queue": "None" let fsl_sub choose the queue. Before, jobs were submitted to a queue called None
 - --cluster_time is used for GPU jobs. Before, it was always replaced by 160 minutes, which is now only the default
 - nfact_dr --cluster works with volume seeds and no ROI. It crashed with a TypeError
+- nfact_dr and nfact_config -t match each grey matter component file to its seed by name. Before, files were ordered by the hemisphere of the first seed and then alphabetically, so other seed orders (e.g. thalamus, caudate, amygdala, or the hcp_cifti seeds saved without --cifti) had some seeds read back as zeros, or crashed. CIFTI components and left and right surfaces on their own were not affected. Dual regression and thresholded maps made from affected runs need to be re-run
+- GUI: "Enable CUDA GPU acceleration" on the pipeline tab works. It sent -g, which nfact did not have, so nfact exited with an error
+
+### New Features
+- nfact -G, --gpu uses a GPU for nfact_pp, nfact_decomp and nfact_dr
 
 ### Changes
 - nfact_Qc -t and nfact --threshold take two numbers, grey matter then white matter, e.g. --threshold 1 2 (the default). Decimals are allowed. By default white matter (z > 2) and cortical surface (z > 1) hitmaps are the same as before. Volume grey matter hitmaps (volume seeds, and the subcortex of CIFTI) are now thresholded at z > 1 instead of z > 2

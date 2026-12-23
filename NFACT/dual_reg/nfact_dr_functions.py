@@ -1,4 +1,5 @@
 from NFACT.base.imagehandling import (
+    component_file_path,
     save_grey_matter_components,
     save_white_matter,
     imaging_type,
@@ -160,6 +161,91 @@ def reorder_file_inputs(organise_list: list, list_to_organise: list) -> list:
     """
     key_word = get_key_to_organise_list(organise_list)
     return reorder_lists_order(list_to_organise, key_word)
+
+
+def match_files_to_seeds(grey_files: list, seeds: list) -> list:
+    """
+    Function to put grey matter component files
+    in the order of the seeds, by the name each
+    seed's file is saved with.
+
+    Parameters
+    ----------
+    grey_files: list
+        list of G_ component files,
+        one file per seed
+    seeds: list
+        list of seeds paths
+
+    Returns
+    -------
+    list: list object
+        files in seed order. None if each seed
+        does not match exactly one file
+    """
+    extension = r"(\.func\.gii|\.gii|\.nii\.gz|\.nii)$"
+    file_names = {
+        file_path: re.sub(extension, "", os.path.basename(file_path))
+        for file_path in grey_files
+    }
+    ordered_files = []
+    for seed in seeds:
+        saved_name = component_file_path(seed, "", "", "G", 0).split("_dim0_", 1)[1]
+        saved_name = re.sub(extension, "", saved_name)
+        ordered_files.extend(
+            file_path
+            for file_path, file_name in file_names.items()
+            if re.search(rf"_dim\d+_{re.escape(saved_name)}$", file_name)
+        )
+    one_file_per_seed = (
+        len(ordered_files) == len(seeds) == len(grey_files) == len(set(ordered_files))
+    )
+    return ordered_files if one_file_per_seed else None
+
+
+def order_grey_inputs(grey_files: list, seeds: list, mw: list) -> tuple:
+    """
+    Function to order grey matter component files
+    and medial wall files so both follow the seeds,
+    which is the order the components are saved in.
+
+    If the files cannot be matched to the seeds by
+    name (e.g. the seeds have been renamed) then they
+    are ordered by hemisphere and then alphabetically.
+
+    Parameters
+    ----------
+    grey_files: list
+        list of G_ component files
+    seeds: list
+        list of seeds paths
+    mw: list
+        list of medial wall files.
+        Can be None or False
+
+    Returns
+    -------
+    tuple: tuple
+        ordered grey matter files
+        and medial wall files
+    """
+    ordered_files = match_files_to_seeds(grey_files, seeds)
+    if ordered_files:
+        return ordered_files, mw
+    ordered_files = reorder_file_inputs(seeds[0], grey_files)
+    if len(seeds) > 1 and imaging_type(ordered_files[0]) != "cifti":
+        col = colours()
+        nprint(
+            f"{col['red']}Warning:{col['reset']} Unable to match the grey matter "
+            "components to the seeds by name. Check that this order is the same "
+            f"as the seeds: {', '.join(map(os.path.basename, ordered_files))}"
+        )
+    # Needed if mw are not given
+    try:
+        mw = reorder_file_inputs(seeds[0], mw)
+    except TypeError:
+        pass
+    return ordered_files, mw
 
 
 def vol2mat(matvol: np.ndarray, lut_vol: np.ndarray) -> np.ndarray:
@@ -572,12 +658,7 @@ def grey_components_from_files(
     np.ndarray: np.array
         grey matter components array
     """
-    sorted_components = reorder_file_inputs(seeds[0], grey_files)
-    # Needed if mw are not given
-    try:
-        mw = reorder_file_inputs(seeds[0], mw)
-    except TypeError:
-        pass
+    sorted_components, mw = order_grey_inputs(grey_files, seeds, mw)
     coords_by_idx = sort_coord_file(group_averages)
 
     if imaging_type(sorted_components[0]) == "cifti":

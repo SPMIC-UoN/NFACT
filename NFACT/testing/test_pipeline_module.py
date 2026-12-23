@@ -716,3 +716,32 @@ def test_command_line_rf_decomp_missing_file(
         tmp_path, monkeypatch, ["-f", "hcp", "-rf", str(tmp_path / "missing.txt")]
     )
     assert stages == {"exit_code": 1}
+
+
+@pytest.mark.parametrize("gpu", [True, False])
+def test_command_line_gpu(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gpu: bool
+) -> None:
+    """
+    Function to test nfact --gpu reaches every stage that can use a GPU.
+
+    Parameters
+    ----------
+    tmp_path: Path
+        Pytest temporary directory path.
+    monkeypatch: pytest.MonkeyPatch
+        Pytest monkeypatch fixture.
+    gpu: bool
+        If --gpu is given.
+
+    Returns
+    -------
+    None
+    """
+    nfact_pp_inputs = ["-s", "seed.nii.gz", "-w", "std2diff.nii.gz", "-b", "bedpostX"]
+    stages = run_command_line_pipeline(
+        tmp_path, monkeypatch, nfact_pp_inputs + (["--gpu"] if gpu else [])
+    )
+    assert stages["exit_code"] == 0
+    for stage in ("nfact_pp", "nfact_decomp", "nfact_dr"):
+        assert stages[stage]["gpu"] is gpu

@@ -30,7 +30,7 @@ def append_cluster_options(
     command_list: list,
     state: dict,
     cluster_flag: str = "-C",
-    gpu_flag: str = "-g",
+    gpu_flag: str = "-G",
 ) -> None:
     """
     Append standard cluster and GPU arguments to a command list.
@@ -44,7 +44,7 @@ def append_cluster_options(
     cluster_flag: str
         The CLI flag used to enable cluster submission (e.g. '-C' or '-Cl').
     gpu_flag: str
-        The CLI flag used to enable GPU computation (e.g. '-g' or '-G').
+        The CLI flag used to enable GPU computation (e.g. '-G').
 
     Returns
     -------
@@ -128,7 +128,7 @@ def build_pipeline_command(state: dict) -> list:
         command_list.append("-O")
 
     # Cluster options
-    append_cluster_options(command_list, state, cluster_flag="-C", gpu_flag="-g")
+    append_cluster_options(command_list, state, cluster_flag="-C", gpu_flag="-G")
 
     # Decomp parameters
     if state.get("dim"):

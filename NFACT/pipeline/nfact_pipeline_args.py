@@ -115,6 +115,17 @@ def nfact_parser() -> dict:
         action="store_true",
         help="Overwirte existing file structure",
     )
+    input_args.add_argument(
+        "-G",
+        "--gpu",
+        dest="gpu",
+        default=False,
+        action="store_true",
+        help="""
+        Use a GPU for nfact_pp (probtrackx2_gpu), nfact_decomp and nfact_dr.
+        Use a config file to choose this for each stage.
+        """,
+    )
     cluster_options = cluster_args(args, col)
     nfact_pp_args = args.add_argument_group(
         f"{col['darker_pink']}nfact_pp inputs{col['reset']}"

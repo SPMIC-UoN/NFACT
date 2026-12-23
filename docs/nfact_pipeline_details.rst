@@ -13,7 +13,7 @@ Usage
 .. code-block:: text
 
     nfact [-h] [-l LIST_OF_SUBJECTS] [-s SEED [SEED ...]] [-o OUTDIR] 
-    [-n FOLDER_NAME] [-c CONFIG] [-P] [-Q] [-D] [-O] [-C] 
+    [-n FOLDER_NAME] [-c CONFIG] [-P] [-Q] [-D] [-O] [-G] [-C] 
     [-cq CLUSTER_QUEUE] [-cr CLUSTER_RAM] [-ct CLUSTER_TIME] [-cqos CLUSTER_QOS] [-w WARPS [WARPS ...]] 
     [-b BPX_PATH] [-r ROI [ROI ...]] [-f FILE_TREE] [-sr SEEDREF] [-t TARGET2] 
     [-d DIM] [-a ALGO] [-rf RF_DECOMP] [--threshold GM WM]
@@ -42,6 +42,8 @@ Pipeline inputs:
     Skips nfact_dr so no dual regression is performed.
   -O, --overwrite 
     Overwirte existing file structure
+  -G, --gpu 
+    Use a GPU for nfact_pp (probtrackx2_gpu), nfact_decomp and nfact_dr. Use a config file to choose this for each stage
 
 Cluster options (nfact_pp and nfact_dr are submitted to the cluster. nfact_decomp and nfact_Qc run where nfact is started):
   -C, --cluster 

@@ -297,7 +297,7 @@ def build_pipeline_decomp_card(tab_instance: Any) -> Card:
         text="Enable CUDA GPU acceleration",
         variable=gpu_var,
         flag="-G",
-        tooltip_text="Run decomposition and DR with CuPy CUDA GPU acceleration.",
+        tooltip_text="Use a GPU for tractography (probtrackx2_gpu), decomposition and dual regression.",
         theme_manager=tab_instance.theme_manager,
     )
     gpu_toggle.grid(row=1, column=0, sticky="w", pady=(2, 6))

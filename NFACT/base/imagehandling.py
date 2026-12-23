@@ -370,6 +370,39 @@ def name_seed(seed: str, nfact_path: str, directory: str, prefix: str, dim: int)
     )
 
 
+def component_file_path(
+    seed: str, nfact_path: str, directory: str, prefix: str, dim: int
+) -> str:
+    """
+    Function to return the file path a seed's
+    grey matter component is saved to.
+    GIFTI extensions are added on saving.
+
+    Parameters
+    -----------
+    seed: str
+        name of seed
+    nfact_path: str
+        path to nfact directory
+    directory: str
+        path to directory to save
+        file
+    prefix: str
+        prefix of file
+    dim: int
+        number of dimensions from
+        decomp
+
+    Returns
+    -------
+    str: string
+        path to save component to
+    """
+    return re.sub(
+        r"_gii|_nii", "", name_seed(seed, nfact_path, directory, prefix, dim)
+    ).replace("_gz", "")
+
+
 def save_grey_matter_components(
     grey_matter_components: np.ndarray,
     nfact_path: str,
@@ -429,9 +462,7 @@ def save_grey_matter_components(
         save_type = imaging_type(seed)
         mask_to_get_seed = seeds_id == idx
         grey_matter_seed = grey_matter_components[mask_to_get_seed, :]
-        file_name = re.sub(
-            r"_gii|_nii", "", name_seed(seed, nfact_path, directory, prefix, dim)
-        ).replace("_gz", "")
+        file_name = component_file_path(seed, nfact_path, directory, prefix, dim)
         if save_type == "gifti":
             save_grey_matter_gifit(grey_matter_seed, file_name, seed, roi[idx])
         elif save_type == "nifti":

@@ -27,6 +27,7 @@ def non_compulsory_arguments(additional_args: list = []) -> list:
         "file_tree",
         "overwrite",
         "qc_skip",
+        "gpu",
     ] + additional_args
 
 
